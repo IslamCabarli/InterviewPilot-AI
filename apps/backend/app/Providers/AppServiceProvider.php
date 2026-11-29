@@ -9,6 +9,8 @@ use App\Services\Speech\PiperProvider;
 use App\Services\Speech\SpeechToTextInterface;
 use App\Services\Speech\TextToSpeechInterface;
 use Illuminate\Support\ServiceProvider;
+use App\Services\Billing\BillingProvider;
+use App\Services\Billing\PolarBillingProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -37,7 +39,18 @@ class AppServiceProvider extends ServiceProvider
                 default => new PiperProvider,
             };
         });
-    }
+
+        $this->app->singleton(BillingProvider::class, function () {
+            $config = config('services.polar');
+            return new PolarBillingProvider(
+                accessToken: (string) $config['access_token'],
+                webhookSecret: (string) $config['webhook_secret'],
+                baseUrl: $config['environment'] === 'production'
+                    ? 'https://api.polar.sh/v1'
+                    : 'https://sandbox-api.polar.sh/v1',
+            );
+        });
+        }
 
     public function boot(): void
     {
