@@ -12,6 +12,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['name', 'email', 'password', 'cv_path', 'cv_text', 'cv_uploaded_at'])]
 #[Hidden(['password', 'remember_token'])]
@@ -42,5 +43,30 @@ class User extends Authenticatable implements FilamentUser
     public function interviews()
     {
         return $this->hasMany(Interview::class);
+    }
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
+    }
+
+    public function activeSubscription(): ?Subscription
+    {
+        return $this->subscriptions()
+            ->whereIn('status', ['active', 'trialing'])
+            ->latest('current_period_end')
+            ->get()
+            ->first(fn (Subscription $s) => $s->grantsAccess());
+    }
+
+    public function planKey(): string
+    {
+        return $this->activeSubscription()?->plan ?? config('plans.default');
+    }
+
+    public function plan(): array
+    {
+        $key = $this->planKey();
+
+        return config("plans.plans.{$key}") ?? config('plans.plans.'.config('plans.default'));
     }
 }
