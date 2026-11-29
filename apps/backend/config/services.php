@@ -56,4 +56,10 @@ return [
     'ai_provider' => env('AI_PROVIDER', 'ollama'),
     'stt_provider' => env('STT_PROVIDER', 'whisper'),
     'tts_provider' => env('TTS_PROVIDER', 'piper'),
+
+    'polar' => [
+        'access_token' => env('POLAR_ACCESS_TOKEN'),
+        'webhook_secret' => env('POLAR_WEBHOOK_SECRET'),
+        'environment' => env('POLAR_ENVIRONMENT', 'sandbox'),
+    ],
 ];
