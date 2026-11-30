@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\InterviewController;
 use App\Http\Controllers\Api\SpeechController;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\BillingController;
+use App\Http\Controllers\Api\PolarWebhookController;
 
 /*
 |--------------------------------------------------------------------------
@@ -74,6 +76,24 @@ Route::middleware('auth:sanctum')
     ->group(function () {
         Route::post('/transcribe', [SpeechController::class, 'transcribe']);
         Route::post('/synthesize', [SpeechController::class, 'synthesize']);
+    });
+
+
+/*
+|--------------------------------------------------------------------------
+| Billing Routes
+|--------------------------------------------------------------------------
+*/
+
+// Autentifikasiya YOXDUR: Polar çağırır, imza controller-də yoxlanılır
+Route::post('/webhooks/polar', PolarWebhookController::class);
+
+Route::middleware('auth:sanctum')
+    ->prefix('billing')
+    ->group(function () {
+        Route::get('/status', [BillingController::class, 'status']);
+        Route::post('/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1');
+        Route::post('/portal', [BillingController::class, 'portal'])->middleware('throttle:10,1');
     });
 
 /*
