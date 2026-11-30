@@ -13,6 +13,7 @@ use App\Services\Ai\InterviewEvaluator;
 use App\Services\Ai\InterviewPromptBuilder;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
+use App\Services\Billing\PlanGate;
 
 class InterviewController extends Controller
 {
@@ -52,6 +53,23 @@ class InterviewController extends Controller
             'difficulty' => ['required', 'string', 'in:easy,medium,hard,senior'],
             'use_cv' => ['boolean'],
         ]);
+
+        $user = $request->user();
+
+        if (! $gate->canStartInterview($user)) {
+            return response()->json([
+                'message' => 'Bu dövr üçün müsahibə limitinə çatdın. Planını yüksəlt.',
+                'code' => 'plan_limit_reached',
+            ], 402);
+        }
+
+        if (($validated['use_cv'] ?? false) && ! $gate->allows($user, 'cv')) {
+            return response()->json([
+                'message' => 'CV-yə əsaslanan müsahibə Pro plana daxildir.',
+                'code' => 'plan_feature_unavailable',
+            ], 403);
+        }
+
         $interview = Interview::create([
             'user_id' => $request->user()->id,
             'type' => $validated['type'],
