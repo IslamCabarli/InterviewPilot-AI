@@ -6,13 +6,15 @@ import { Link } from 'react-router'
 import { getCvStatus } from '../../api/cv'
 import { startInterview } from '../../api/interview'
 import { cn } from '../../lib/cn'
-import { getApiErrorMessage } from '../../lib/errors'
+import { getApiErrorCode, getApiErrorMessage } from '../../lib/errors'
 import PageTransition from '../PageTransition'
 import { Button, Card, Eyebrow } from '../ui'
 import OptionCard from './OptionCard'
 import { difficulties, getDifficultyLabel, getTypeLabel, interviewTypes } from './options'
 import { seedFromStart } from './seed'
 import type { SessionSeed } from './types'
+import { billingKeys, useBillingStatus } from '../../billing/queries'
+import { buttonStyles } from '../ui/buttonStyles'
 
 const STEPS = [
   {
@@ -70,13 +72,16 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
   const [cvChoice, setCvChoice] = useState<boolean | null>(null)
 
   const { data: cvStatus } = useQuery({ queryKey: ['cv-status'], queryFn: getCvStatus })
+  const { data: billing } = useBillingStatus()
   const hasCv = cvStatus?.hasCv ?? false
-  const useCv = hasCv && (cvChoice ?? true)
-
+  // Free planda CV-yə uyğunlaşma yoxdur; əks halda backend 403 qaytarır
+  const canUseCv = billing?.limits.cv ?? false
+  const useCv = canUseCv && hasCv && (cvChoice ?? true)
   const startMutation = useMutation({
     mutationFn: ({ type, difficulty, useCv }: StartInput) => startInterview(type, difficulty, useCv),
     onSuccess: (data) => {
       queryClient.removeQueries({ queryKey: ['active-interview'] })
+      queryClient.invalidateQueries({ queryKey: billingKeys.status })
       onStarted(seedFromStart(data.interview, data.question))
     },
   })
@@ -165,7 +170,14 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
                   <SummaryRow label="Çətinlik" value={difficulty ? getDifficultyLabel(difficulty) : '—'} />
                 </dl>
 
-                {hasCv ? (
+                {!canUseCv ? (
+                  <p className="px-5 py-4 text-xs text-text-secondary">
+                    Questions tailored to your CV are part of Pro.{' '}
+                    <Link to="/billing" className="font-medium text-accent hover:underline">
+                      See plans
+                    </Link>
+                  </p>
+                ) : hasCv ? (
                   <label className="flex cursor-pointer items-start gap-3 px-5 py-4">
                     <input
                       type="checkbox"
@@ -192,15 +204,26 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
             )}
           </div>
 
-          {startMutation.isError && (
-            <p role="alert" className="mt-4 text-sm text-danger">
-              {getApiErrorMessage(
-                startMutation.error,
-                'Müsahibəni başlatmaq mümkün olmadı.',
-                'AI xidməti cavab vermir. Ollama-nın işlədiyinə əmin ol.',
-              )}
-            </p>
-          )}
+          {startMutation.isError &&
+            (getApiErrorCode(startMutation.error) === 'plan_limit_reached' ? (
+              <div role="alert" className="mt-4 rounded-md border border-border bg-surface-muted p-4">
+                <p className="text-sm font-medium">You have reached your interview limit for this period.</p>
+                <p className="mt-1 text-sm text-text-secondary">
+                  Upgrade to Pro for more interviews, voice mode and CV-tailored questions.
+                </p>
+                <Link to="/billing" className={buttonStyles({ size: 'sm', className: 'mt-3' })}>
+                  See plans
+                </Link>
+              </div>
+            ) : (
+              <p role="alert" className="mt-4 text-sm text-danger">
+                {getApiErrorMessage(
+                  startMutation.error,
+                  'Could not start the interview.',
+                  'The AI service is not responding. Please try again in a moment.',
+                )}
+              </p>
+            ))}
 
           {pending && (
             <p role="status" className="mt-4 text-sm text-text-secondary">
