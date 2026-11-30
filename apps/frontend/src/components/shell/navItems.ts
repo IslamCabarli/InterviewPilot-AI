@@ -1,4 +1,4 @@
-import { LayoutDashboard, Mic, Settings, User, type LucideIcon } from 'lucide-react'
+import { CreditCard, LayoutDashboard, Mic, Settings, User, type LucideIcon } from 'lucide-react'
 
 export interface NavItemConfig {
   to: string
@@ -26,6 +26,12 @@ export const navItems: NavItemConfig[] = [
     label: 'Profil',
     icon: User,
     matches: (pathname) => pathname === '/profile',
+  },
+  {
+    to: '/billing',
+    label: 'Billing',
+    icon: CreditCard,
+    matches: (pathname) => pathname.startsWith('/billing'),
   },
   {
     to: '/settings',
