@@ -15,7 +15,8 @@ const InterviewReport = lazy(() => import('./pages/InterviewReport'))
 const Profile = lazy(() => import('./pages/Profile'))
 const Settings = lazy(() => import('./pages/Settings'))
 const UiKit = lazy(() => import('./pages/UiKit'))
-
+const Billing = lazy(() => import('./pages/Billing'))
+const BillingSuccess = lazy(() => import('./pages/BillingSuccess'))
 export default function App() {
   return (
     <Routes>
@@ -32,6 +33,8 @@ export default function App() {
           <Route path="/interviews/:id/report" element={<InterviewReport />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/billing" element={<Billing />} />
+          <Route path="/billing/success" element={<BillingSuccess />} />
         </Route>
       </Route>
 
