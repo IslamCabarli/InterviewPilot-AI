@@ -19,3 +19,9 @@ export function getApiErrorMessage(
 }
 
 export const getAuthErrorMessage = getApiErrorMessage
+
+export function getApiErrorCode(error: unknown): string | null {
+  if (!isAxiosError(error)) return null
+
+  return (error.response?.data as { code?: string } | undefined)?.code ?? null
+}
