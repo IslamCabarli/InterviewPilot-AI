@@ -12,6 +12,8 @@ const routes = [
   { path: '/profile', title: 'Profil' },
   { path: '/settings', title: 'Tənzimləmələr' },
   { path: '/ui', title: 'UI Kit' },
+  { path: '/billing', title: 'Billing' },
+  { path: '/billing/success', title: 'Payment confirmation' },
 ]
 
 export function getPageTitle(pathname: string): string {
