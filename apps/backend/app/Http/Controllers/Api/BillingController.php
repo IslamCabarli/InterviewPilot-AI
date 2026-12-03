@@ -65,4 +65,12 @@ class BillingController extends Controller
 
         return response()->json(['url' => $url]);
     }
+
+    private function frontendUrl(string $path): string
+    {
+        // app.frontend_url CORS üçün vergüllə ayrılmış siyahı ola bilər; birincisini götürürük
+        $base = trim(explode(',', (string) config('app.frontend_url'))[0]);
+
+        return rtrim($base, '/').$path;
+    }
 }
