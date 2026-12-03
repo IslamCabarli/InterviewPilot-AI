@@ -55,6 +55,7 @@ class InterviewController extends Controller
         ]);
 
         $user = $request->user();
+        $gate = app(PlanGate::class);
 
         if (! $gate->canStartInterview($user)) {
             return response()->json([
