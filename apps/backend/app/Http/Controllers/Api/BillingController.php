@@ -45,7 +45,7 @@ class BillingController extends Controller
             $request->user(),
             $validated['plan'],
             $validated['interval'],
-            rtrim(config('app.frontend_url'), '/').'/billing/success',
+            $this->frontendUrl('/billing/success'),
             $request->ip(),
         );
 
@@ -57,7 +57,7 @@ class BillingController extends Controller
         try {
             $url = $billing->createPortalUrl(
                 $request->user(),
-                rtrim(config('app.frontend_url'), '/').'/billing',
+                $this->frontendUrl('/billing'),
             );
         } catch (RuntimeException) {
             abort(404, 'Aktiv abunəlik tapılmadı.');
