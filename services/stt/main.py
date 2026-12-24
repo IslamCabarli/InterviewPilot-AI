@@ -1,33 +1,120 @@
-from fastapi import FastAPI, UploadFile, File
-from faster_whisper import WhisperModel
-import tempfile
+import asyncio
+import hmac
 import os
+import tempfile
+from contextlib import asynccontextmanager
 
-app = FastAPI()
+import av
+from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from faster_whisper import WhisperModel
 
-# "small" modeli sürət/keyfiyyət balansı üçün yaxşıdır, Azərbaycan+İngilis dəstəkləyir
-# device="cpu" — GPU-n yoxdursa bu düzgündür, varsa "cuda" edə bilərsən
-model = WhisperModel("small", device="cpu", compute_type="int8")
+APP_ENV = os.getenv("APP_ENV", "development").lower()
+SERVICE_SECRET = os.getenv("SPEECH_SERVICE_SECRET", "")
+WHISPER_MODEL_SIZE = os.getenv("WHISPER_MODEL_SIZE", "small")
+WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "cpu")
+WHISPER_COMPUTE_TYPE = os.getenv("WHISPER_COMPUTE_TYPE", "int8")
+MAX_AUDIO_BYTES = int(os.getenv("MAX_AUDIO_BYTES", str(20 * 1024 * 1024)))
+MAX_AUDIO_DURATION_SECONDS = float(os.getenv("MAX_AUDIO_DURATION_SECONDS", "180"))
+MAX_CONCURRENT_REQUESTS = int(os.getenv("MAX_CONCURRENT_REQUESTS", "2"))
+TRANSCRIBE_TIMEOUT_SECONDS = float(os.getenv("TRANSCRIBE_TIMEOUT_SECONDS", "60"))
+CHUNK_SIZE = 64 * 1024
+
+if APP_ENV == "production" and not SERVICE_SECRET:
+    raise RuntimeError("SPEECH_SERVICE_SECRET must be set in production.")
+
+model: WhisperModel | None = None
+semaphore = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
 
 
-@app.post("/transcribe")
-async def transcribe(file: UploadFile = File(...)):
-    with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp:
-        content = await file.read()
-        tmp.write(content)
-        tmp_path = tmp.name
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    global model
+    model = WhisperModel(
+        WHISPER_MODEL_SIZE,
+        device=WHISPER_DEVICE,
+        compute_type=WHISPER_COMPUTE_TYPE,
+    )
+    yield
 
+
+app = FastAPI(title="InterviewPilot STT Service", lifespan=lifespan)
+
+
+def verify_internal_secret(x_internal_secret: str | None = Header(default=None)) -> None:
+    if not SERVICE_SECRET:
+        return
+    if not x_internal_secret or not hmac.compare_digest(x_internal_secret, SERVICE_SECRET):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+
+def _probe_audio_duration(path: str) -> float | None:
     try:
-        segments, info = model.transcribe(tmp_path, beam_size=5)
-        text = " ".join([segment.text.strip() for segment in segments])
+        with av.open(path) as container:
+            if container.duration is not None:
+                return float(container.duration) / float(av.time_base)
+    except Exception:
+        return None
+    return None
+
+
+def _run_transcription(path: str) -> tuple[str, str]:
+    assert model is not None
+    segments, info = model.transcribe(path, beam_size=5)
+    text = " ".join(segment.text.strip() for segment in segments if segment.text.strip())
+    return text, info.language
+
+
+@app.post("/transcribe", dependencies=[Depends(verify_internal_secret)])
+async def transcribe(file: UploadFile = File(...)):
+    if model is None:
+        raise HTTPException(status_code=503, detail="STT model is not ready.")
+
+    tmp_path = ""
+    total_bytes = 0
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".audio") as tmp:
+            tmp_path = tmp.name
+            while True:
+                chunk = await file.read(CHUNK_SIZE)
+                if not chunk:
+                    break
+                total_bytes += len(chunk)
+                if total_bytes > MAX_AUDIO_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"Audio file exceeds maximum size of {MAX_AUDIO_BYTES} bytes.",
+                    )
+                tmp.write(chunk)
+
+        if total_bytes == 0:
+            raise HTTPException(status_code=422, detail="Audio file is empty.")
+
+        duration = await asyncio.to_thread(_probe_audio_duration, tmp_path)
+        if duration is not None and duration > MAX_AUDIO_DURATION_SECONDS:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Audio duration exceeds maximum of {int(MAX_AUDIO_DURATION_SECONDS)} seconds.",
+            )
+
+        async with semaphore:
+            try:
+                text, language = await asyncio.wait_for(
+                    asyncio.to_thread(_run_transcription, tmp_path),
+                    timeout=TRANSCRIBE_TIMEOUT_SECONDS,
+                )
+            except asyncio.TimeoutError as exc:
+                raise HTTPException(status_code=504, detail="Transcription timed out.") from exc
+
         return {
             "text": text,
-            "language": info.language,
+            "language": language,
         }
     finally:
-        os.remove(tmp_path)
+        await file.close()
+        if tmp_path and os.path.exists(tmp_path):
+            os.remove(tmp_path)
 
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    return {"status": "ok", "ready": model is not None}

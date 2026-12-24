@@ -47,10 +47,22 @@ return [
 
     'whisper' => [
         'url' => env('WHISPER_URL', 'http://localhost:8001'),
+        'timeout' => (int) env('WHISPER_TIMEOUT', 60),
     ],
 
     'piper' => [
         'url' => env('PIPER_URL', 'http://localhost:8002'),
+        'timeout' => (int) env('PIPER_TIMEOUT', 30),
+    ],
+
+    'speech' => [
+        'secret' => env('SPEECH_SERVICE_SECRET', ''),
+    ],
+
+    'interview' => [
+        'max_answer_chars' => (int) env('INTERVIEW_MAX_ANSWER_CHARS', 10_000),
+        'max_questions' => (int) env('INTERVIEW_MAX_QUESTIONS', 20),
+        'max_transcript_chars' => (int) env('INTERVIEW_MAX_TRANSCRIPT_CHARS', 80_000),
     ],
 
     'ai_provider' => env('AI_PROVIDER', 'ollama'),
