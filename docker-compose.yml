@@ -7,8 +7,6 @@ services:
       POSTGRES_DB: ${DB_DATABASE:-interviewpilot}
       POSTGRES_USER: ${DB_USERNAME:-interviewpilot}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-dev_local_password}
-    ports:
-      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
