@@ -3,7 +3,9 @@ import { useAuthStore } from '../auth/authStore'
 import { queryClient } from '../app/queryClient'
 import { authKeys } from '../auth/queryKeys'
 
-const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api'
+const DEFAULT_DEV_HOST =
+  typeof window !== 'undefined' && window.location.hostname ? window.location.hostname : 'localhost'
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? `http://${DEFAULT_DEV_HOST}:8000/api`
 const API_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '')
 
 export const api = axios.create({
