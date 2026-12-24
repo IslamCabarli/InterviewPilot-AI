@@ -1,7 +1,16 @@
-# Piper voice models
-services/tts/piper/voices/
+# Piper runtime binaries and voice models (downloaded at build/setup time)
+services/tts/piper/
 
 # Test audio
+test.wav
 services/tts/piper/test.wav
+
+# Local environment secrets
+.env
+.env.production
+.env.prod
+
+# Backups
+backups/
 
 .idea/
