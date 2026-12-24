@@ -147,19 +147,11 @@ CI runs the same checks on every push and pull request.
 
 ## Security notes for production
 
-The defaults are tuned for local use. Before exposing the app publicly:
-
-- Set `APP_ENV=production` and `APP_DEBUG=false`
-- Generate fresh `APP_KEY` and Reverb keys, change the default PostgreSQL password
-- Restrict `FRONTEND_URL` and Reverb `allowed_origins` to your domain
-- Do not expose PostgreSQL (5433) or Redis (6379) to the internet
-- Serve over HTTPS (browsers require it for microphone access)
+For internet-facing deployments, use the hardened production stack (`docker-compose.prod.yml`, Caddy automatic TLS, PHP-FPM, static Nginx frontend, private PostgreSQL/Redis/STT/TTS networks, and fail-fast config validation). See the full step-by-step guide in [docs/PRODUCTION_DEPLOYMENT.md](docs/PRODUCTION_DEPLOYMENT.md).
 
 ## Known issues
 
-- `league/commonmark` (transitive dependency of Laravel) has open advisories without a patched release yet.
-  It is not used to render user-supplied content in this project. Acknowledged in `composer.json`
-  (`config.audit.ignore`) and will be resolved with `composer update` once upstream ships a fix.
+- `openspout/openspout` (`GHSA-84qc-g7hh-cwgg`, transitive dependency of Filament) has an open advisory affecting ODS/XLSX import parsing (`<=5.16.0`, no upstream fix yet). This application does not accept user-uploaded spreadsheets; it is kept visible in `composer audit` (not suppressed in `composer.json`) so CI surfaces it until upstream releases a patched version.
 
 ## Roadmap
 
