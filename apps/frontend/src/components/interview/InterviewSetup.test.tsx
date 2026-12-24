@@ -2,11 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { getCvStatus } from '../../api/cv'
 import { startInterview } from '../../api/interview'
+import { useBillingStatus } from '../../billing/queries'
 import { renderWithProviders, screen, waitFor } from '../../test/render'
 import InterviewSetup from './InterviewSetup'
 
 vi.mock('../../api/interview', () => ({ startInterview: vi.fn() }))
 vi.mock('../../api/cv', () => ({ getCvStatus: vi.fn() }))
+vi.mock('../../billing/queries', () => ({
+  billingKeys: { status: ['billing', 'status'] },
+  useBillingStatus: vi.fn(),
+}))
 
 const started = {
   interview: {
@@ -31,6 +36,14 @@ describe('InterviewSetup', () => {
     vi.resetAllMocks()
     vi.mocked(getCvStatus).mockResolvedValue({ hasCv: false, uploadedAt: null })
     vi.mocked(startInterview).mockResolvedValue(started)
+    vi.mocked(useBillingStatus).mockReturnValue({
+      data: {
+        plan: 'pro',
+        limits: { name: 'Pro', interviews_per_month: 20, voice: true, cv: true, full_report: true },
+        usage: { interviews_used: 0, interviews_limit: 20 },
+        subscription: null,
+      },
+    } as ReturnType<typeof useBillingStatus>)
   })
 
   it('requires a selection before continuing', () => {
@@ -91,6 +104,6 @@ describe('InterviewSetup', () => {
     await goToLastStep(user)
     await user.click(screen.getByRole('button', { name: 'Müsahibəyə başla' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Müsahibəni başlatmaq mümkün olmadı.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not start the interview.')
   })
 })

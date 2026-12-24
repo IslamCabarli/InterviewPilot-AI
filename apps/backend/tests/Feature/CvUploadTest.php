@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -17,6 +18,16 @@ class CvUploadTest extends TestCase
         Storage::fake('local');
 
         $user = User::factory()->create();
+        Subscription::create([
+            'user_id' => $user->id,
+            'provider' => 'polar',
+            'provider_subscription_id' => 'sub_cv_test',
+            'plan' => 'pro',
+            'interval' => 'monthly',
+            'status' => 'active',
+            'current_period_start' => now()->subDay(),
+            'current_period_end' => now()->addMonth(),
+        ]);
         $pdf = <<<'PDF'
 %PDF-1.4
 1 0 obj
