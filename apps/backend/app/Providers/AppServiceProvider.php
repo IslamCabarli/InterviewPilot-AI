@@ -4,13 +4,20 @@ namespace App\Providers;
 
 use App\Services\Ai\AiProviderInterface;
 use App\Services\Ai\OllamaProvider;
+use App\Services\Billing\BillingProvider;
+use App\Services\Billing\PolarBillingProvider;
 use App\Services\Speech\FasterWhisperProvider;
 use App\Services\Speech\PiperProvider;
 use App\Services\Speech\SpeechToTextInterface;
 use App\Services\Speech\TextToSpeechInterface;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
-use App\Services\Billing\BillingProvider;
-use App\Services\Billing\PolarBillingProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -42,6 +49,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(BillingProvider::class, function () {
             $config = config('services.polar');
+
             return new PolarBillingProvider(
                 accessToken: (string) $config['access_token'],
                 webhookSecret: (string) $config['webhook_secret'],
@@ -50,10 +58,91 @@ class AppServiceProvider extends ServiceProvider
                     : 'https://sandbox-api.polar.sh/v1',
             );
         });
-        }
+    }
 
     public function boot(): void
     {
-        //
+        $this->configureAuthUrls();
+        $this->configureRateLimiters();
+    }
+
+    private function configureAuthUrls(): void
+    {
+        ResetPassword::createUrlUsing(function (object $notifiable, string $token): string {
+            $base = rtrim(trim(explode(',', (string) config('app.frontend_url'))[0]), '/');
+
+            return "{$base}/reset-password?token=".urlencode($token).'&email='.urlencode($notifiable->getEmailForPasswordReset());
+        });
+
+        VerifyEmail::createUrlUsing(function (object $notifiable): string {
+            return URL::temporarySignedRoute(
+                'verification.verify',
+                Carbon::now()->addMinutes((int) config('auth.verification.expire', 60)),
+                [
+                    'id' => $notifiable->getKey(),
+                    'hash' => sha1($notifiable->getEmailForVerification()),
+                ]
+            );
+        });
+    }
+
+    private function configureRateLimiters(): void
+    {
+        RateLimiter::for('auth-login', function (Request $request): array {
+            $email = strtolower((string) $request->input('email', ''));
+
+            return [
+                Limit::perMinute(5)->by($email.'|'.$request->ip()),
+                Limit::perMinute(20)->by($request->ip()),
+            ];
+        });
+
+        RateLimiter::for('auth-register', function (Request $request): Limit {
+            return Limit::perMinute(5)->by($request->ip());
+        });
+
+        RateLimiter::for('password-reset', function (Request $request): array {
+            $email = strtolower((string) $request->input('email', ''));
+
+            return [
+                Limit::perMinute(3)->by($email.'|'.$request->ip()),
+                Limit::perHour(10)->by($request->ip()),
+            ];
+        });
+
+        RateLimiter::for('email-verification', function (Request $request): Limit {
+            $key = $request->user()?->id ? 'user:'.$request->user()->id : $request->ip();
+
+            return Limit::perMinute(2)->by($key);
+        });
+
+        RateLimiter::for('interview-complete', function (Request $request): array {
+            $userKey = 'user:'.($request->user()?->id ?? 'guest');
+
+            return [
+                Limit::perMinutes(10, 5)->by($userKey),
+                Limit::perHour(20)->by($request->ip()),
+            ];
+        });
+
+        RateLimiter::for('speech', function (Request $request): array {
+            $userKey = 'user:'.($request->user()?->id ?? 'guest');
+
+            return [
+                Limit::perMinute(15)->by($userKey),
+                Limit::perDay(300)->by($userKey),
+                Limit::perMinute(30)->by($request->ip()),
+            ];
+        });
+
+        RateLimiter::for('cv-upload', function (Request $request): array {
+            $userKey = 'user:'.($request->user()?->id ?? 'guest');
+
+            return [
+                Limit::perHour(10)->by($userKey),
+                Limit::perDay(20)->by($userKey),
+                Limit::perHour(20)->by($request->ip()),
+            ];
+        });
     }
 }

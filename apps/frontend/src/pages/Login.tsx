@@ -53,6 +53,12 @@ export default function Login() {
           {...register('password')}
         />
 
+        <div className="flex justify-end">
+          <Link to="/forgot-password" className="text-xs font-medium text-accent hover:underline">
+            Şifrəni unutdun?
+          </Link>
+        </div>
+
         {loginMutation.isError && (
           <p role="alert" className="text-sm text-danger">
             {getAuthErrorMessage(loginMutation.error, 'Email və ya şifrə yanlışdır.')}

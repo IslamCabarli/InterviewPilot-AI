@@ -1,15 +1,15 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BillingController;
 use App\Http\Controllers\Api\CvController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\GamificationController;
 use App\Http\Controllers\Api\InterviewController;
+use App\Http\Controllers\Api\PolarWebhookController;
 use App\Http\Controllers\Api\SpeechController;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\BillingController;
-use App\Http\Controllers\Api\PolarWebhookController;
 
 /*
 |--------------------------------------------------------------------------
@@ -18,12 +18,22 @@ use App\Http\Controllers\Api\PolarWebhookController;
 */
 
 Route::prefix('auth')->group(function () {
-    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:password-reset');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:password-reset');
+    Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
+        ->middleware(['signed', 'throttle:6,1'])
+        ->name('verification.verify');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
+        Route::post('/logout-all', [AuthController::class, 'logoutAll']);
         Route::get('/me', [AuthController::class, 'me']);
+        Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])
+            ->middleware('throttle:email-verification');
+        Route::delete('/account', [AuthController::class, 'destroyAccount'])
+            ->middleware('throttle:5,60');
     });
 });
 
@@ -43,7 +53,7 @@ Route::middleware('auth:sanctum')
         Route::get('/active', [InterviewController::class, 'active']);
         Route::get('/{interview}', [InterviewController::class, 'show']);
         Route::post('/{interview}/answer', [InterviewController::class, 'answer'])->middleware('throttle:30,10');
-        Route::post('/{interview}/complete', [InterviewController::class, 'complete']);
+        Route::post('/{interview}/complete', [InterviewController::class, 'complete'])->middleware('throttle:interview-complete');
         Route::get('/{interview}/report', [InterviewController::class, 'report']);
     });
 
@@ -59,7 +69,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/dashboard/recent-interviews', [DashboardController::class, 'recentInterviews']);
 
     Route::prefix('cv')->group(function () {
-        Route::post('/upload', [CvController::class, 'upload']);
+        Route::post('/upload', [CvController::class, 'upload'])->middleware('throttle:cv-upload');
         Route::get('/status', [CvController::class, 'status']);
         Route::delete('/', [CvController::class, 'destroy']);
     });
@@ -71,13 +81,12 @@ Route::middleware('auth:sanctum')->group(function () {
 |--------------------------------------------------------------------------
 */
 
-Route::middleware('auth:sanctum')
+Route::middleware(['auth:sanctum', 'throttle:speech'])
     ->prefix('speech')
     ->group(function () {
         Route::post('/transcribe', [SpeechController::class, 'transcribe']);
         Route::post('/synthesize', [SpeechController::class, 'synthesize']);
     });
-
 
 /*
 |--------------------------------------------------------------------------
@@ -86,7 +95,7 @@ Route::middleware('auth:sanctum')
 */
 
 // Autentifikasiya YOXDUR: Polar çağırır, imza controller-də yoxlanılır
-Route::post('/webhooks/polar', PolarWebhookController::class);
+Route::post('/webhooks/polar', PolarWebhookController::class)->middleware('throttle:60,1');
 
 Route::middleware('auth:sanctum')
     ->prefix('billing')
