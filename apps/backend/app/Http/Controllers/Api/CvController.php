@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\Billing\PlanGate;
 use App\Services\Cv\CvParser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -10,8 +11,11 @@ use OpenApi\Attributes as OA;
 
 class CvController extends Controller
 {
+    private const MAX_CV_TEXT_CHARS = 50_000;
+
     public function __construct(
         private readonly CvParser $parser,
+        private readonly PlanGate $planGate,
     ) {}
 
     #[OA\Post(
@@ -21,23 +25,33 @@ class CvController extends Controller
         security: [['bearerAuth' => []]],
         responses: [
             new OA\Response(response: 200, description: 'Cv is uploaded and get text'),
+            new OA\Response(response: 403, description: 'Plan feature unavailable'),
         ]
     )]
     public function upload(Request $request)
     {
+        $user = $request->user();
+
+        if (! $this->planGate->allows($user, 'cv')) {
+            return response()->json([
+                'message' => 'CV yükləmə funksiyası Pro plana daxildir.',
+                'code' => 'plan_feature_unavailable',
+            ], 403);
+        }
+
         $request->validate([
             'cv' => ['required', 'file', 'mimes:pdf', 'max:5120'], // max 5MB
         ]);
 
-        $user = $request->user();
+        $disk = config('filesystems.default', 'local');
 
         if ($user->cv_path) {
-            Storage::disk('local')->delete($user->cv_path);
+            Storage::disk($disk)->delete($user->cv_path);
         }
 
         $file = $request->file('cv');
-        $path = $file->store('cvs/'.$user->id, 'local');
-        $text = $this->parser->extractText($file);
+        $path = $file->store('cvs/'.$user->id, $disk);
+        $text = mb_substr($this->parser->extractText($file), 0, self::MAX_CV_TEXT_CHARS);
 
         $user->update([
             'cv_path' => $path,
@@ -82,9 +96,10 @@ class CvController extends Controller
     public function destroy(Request $request)
     {
         $user = $request->user();
+        $disk = config('filesystems.default', 'local');
 
         if ($user->cv_path) {
-            Storage::disk('local')->delete($user->cv_path);
+            Storage::disk($disk)->delete($user->cv_path);
         }
 
         $user->update(['cv_path' => null, 'cv_text' => null, 'cv_uploaded_at' => null]);

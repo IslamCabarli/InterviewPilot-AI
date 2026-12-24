@@ -11,9 +11,9 @@ use App\Services\Ai\AiProviderInterface;
 use App\Services\Ai\ConversationBuilder;
 use App\Services\Ai\InterviewEvaluator;
 use App\Services\Ai\InterviewPromptBuilder;
+use App\Services\Billing\PlanGate;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
-use App\Services\Billing\PlanGate;
 
 class InterviewController extends Controller
 {
@@ -49,7 +49,7 @@ class InterviewController extends Controller
     public function start(Request $request)
     {
         $validated = $request->validate([
-            'type' => ['required', 'string'],
+            'type' => ['required', 'string', 'max:64'],
             'difficulty' => ['required', 'string', 'in:easy,medium,hard,senior'],
             'use_cv' => ['boolean'],
         ]);
@@ -125,13 +125,54 @@ class InterviewController extends Controller
     {
         $this->authorizeInterview($request, $interview);
 
+        if (! $interview->isActive()) {
+            return response()->json([
+                'message' => 'Bu müsahibə artıq tamamlanıb.',
+                'code' => 'interview_not_active',
+            ], 422);
+        }
+
+        $maxAnswerChars = (int) config('services.interview.max_answer_chars', 10_000);
+        $maxQuestions = (int) config('services.interview.max_questions', 20);
+        $maxTranscriptChars = (int) config('services.interview.max_transcript_chars', 80_000);
+
         $validated = $request->validate([
             'question_id' => ['required', 'exists:questions,id'],
-            'content' => ['required', 'string'],
+            'content' => ['required', 'string', "max:{$maxAnswerChars}"],
         ]);
 
         $question = Question::where('interview_id', $interview->id)
             ->findOrFail($validated['question_id']);
+
+        if ($question->answer()->exists()) {
+            return response()->json([
+                'message' => 'Bu suala artıq cavab verilib.',
+                'code' => 'question_already_answered',
+            ], 422);
+        }
+
+        $currentQuestionCount = $interview->questionCount();
+        if ($currentQuestionCount >= $maxQuestions) {
+            return response()->json([
+                'message' => 'Müsahibə üçün maksimum sual limitinə çatıldı. Zəhmət olmasa müsahibəni tamamlayın.',
+                'code' => 'max_questions_reached',
+            ], 422);
+        }
+
+        $existingTranscriptSize = $interview->questions()
+            ->with('answer')
+            ->get()
+            ->reduce(
+                static fn (int $carry, Question $q): int => $carry + mb_strlen($q->content) + mb_strlen($q->answer?->content ?? ''),
+                0
+            );
+
+        if ($existingTranscriptSize + mb_strlen($validated['content']) > $maxTranscriptChars) {
+            return response()->json([
+                'message' => 'Müsahibə mətni maksimum ölçü limitinə çatdı. Zəhmət olmasa müsahibəni tamamlayın.',
+                'code' => 'transcript_limit_reached',
+            ], 422);
+        }
 
         Answer::create([
             'question_id' => $question->id,
@@ -167,7 +208,7 @@ class InterviewController extends Controller
         $nextQuestion = Question::create([
             'interview_id' => $interview->id,
             'content' => $fullResponse,
-            'order' => $interview->questionCount() + 1,
+            'order' => $currentQuestionCount + 1,
         ]);
 
         return response()->json([
@@ -190,6 +231,14 @@ class InterviewController extends Controller
     public function complete(Request $request, Interview $interview)
     {
         $this->authorizeInterview($request, $interview);
+
+        // Artıq tamamlanıbsa və hesabat varsa, AI çağırışını təkrarlamadan mövcud hesabatı qaytar
+        if ($interview->status === 'completed' && $interview->report()->exists()) {
+            return response()->json([
+                'interview' => $interview,
+                'report' => $interview->report,
+            ]);
+        }
 
         $interview->update([
             'status' => 'completed',

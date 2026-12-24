@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\Billing\PlanGate;
 use App\Services\Speech\SpeechToTextInterface;
 use App\Services\Speech\TextToSpeechInterface;
 use Illuminate\Http\Request;
@@ -13,6 +14,7 @@ class SpeechController extends Controller
     public function __construct(
         private readonly SpeechToTextInterface $stt,
         private readonly TextToSpeechInterface $tts,
+        private readonly PlanGate $planGate,
     ) {}
 
     #[OA\Post(
@@ -22,10 +24,18 @@ class SpeechController extends Controller
         security: [['bearerAuth' => []]],
         responses: [
             new OA\Response(response: 200, description: 'Transkripsiya edilmiş mətn'),
+            new OA\Response(response: 403, description: 'Plan feature unavailable'),
         ]
     )]
     public function transcribe(Request $request)
     {
+        if (! $this->planGate->allows($request->user(), 'voice')) {
+            return response()->json([
+                'message' => 'Səsli müsahibə funksiyası Pro plana daxildir.',
+                'code' => 'plan_feature_unavailable',
+            ], 403);
+        }
+
         $request->validate([
             'audio' => [
                 'required',
@@ -54,10 +64,18 @@ class SpeechController extends Controller
         ),
         responses: [
             new OA\Response(response: 200, description: 'WAV audio faylı'),
+            new OA\Response(response: 403, description: 'Plan feature unavailable'),
         ]
     )]
     public function synthesize(Request $request)
     {
+        if (! $this->planGate->allows($request->user(), 'voice')) {
+            return response()->json([
+                'message' => 'Səsli müsahibə funksiyası Pro plana daxildir.',
+                'code' => 'plan_feature_unavailable',
+            ], 403);
+        }
+
         $validated = $request->validate([
             'text' => ['required', 'string', 'max:2000'],
         ]);
