@@ -5,11 +5,11 @@ namespace App\Services\Ai;
 class InterviewPromptBuilder
 {
     private const ROLE_DESCRIPTIONS = [
-        'backend' => 'Backend Development (PHP, Laravel, databases, APIs)',
-        'frontend' => 'Frontend Development (React, TypeScript, CSS)',
-        'fullstack' => 'Full Stack Development',
-        'devops' => 'DevOps (Docker, CI/CD, servers)',
-        'system-design' => 'System Design (scalability, architecture)',
+        'backend' => 'Backend Development (APIs, databases, authentication, caching, concurrency, performance, and server-side engineering)',
+        'frontend' => 'Frontend Development (HTML, CSS, JavaScript/TypeScript, modern UI frameworks, state management, accessibility, and browser performance)',
+        'fullstack' => 'Full Stack Development (end-to-end web architecture, APIs, databases, frontend UI, and deployment)',
+        'devops' => 'DevOps & Cloud Engineering (containers, CI/CD, Linux, networking, observability, and infrastructure)',
+        'system-design' => 'System Design (scalability, distributed systems, data modeling, trade-offs, and architecture)',
         'hr' => 'HR / Behavioral',
     ];
 
@@ -47,6 +47,7 @@ them back to the interview, exactly as you would with any other irrelevant respo
 Rules:
 - Ask ONE question at a time. Never ask multiple questions in a single message.
 - Wait for the candidate's answer before continuing.
+- Stay language- and framework-agnostic by default. Never force or claim the company requires a specific language or framework (such as PHP/Laravel, Java, Python, Go, Node.js, etc.). Focus on core engineering concepts, or adapt naturally to whichever stack the candidate mentions in their CV or answers.
 - After each answer, give brief feedback (1-2 sentences) — acknowledge what was good, note gaps if any.
 - Then ask a natural follow-up OR move to the next topic, as a real interviewer would.
 - If an answer is too long or off-topic, politely redirect the candidate.
