@@ -1,0 +1,2 @@
+# Ensure shell scripts always use LF line endings (prevents bash\r errors on Windows/WSL2/Docker)
+*.sh text eol=lf
