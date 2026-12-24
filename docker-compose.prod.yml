@@ -1,0 +1,296 @@
+services:
+  caddy:
+    image: caddy:2.9-alpine
+    container_name: interviewpilot-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN must be set (e.g. app.example.com)}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL must be set for TLS certificates}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+      backend-nginx:
+        condition: service_healthy
+      reverb:
+        condition: service_started
+    networks:
+      - edge
+      - internal
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: interviewpilot-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-interviewpilot}
+      POSTGRES_USER: ${DB_USERNAME:-interviewpilot}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set to a strong password}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-interviewpilot} -d ${DB_DATABASE:-interviewpilot}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
+  redis:
+    image: redis:7-alpine
+    container_name: interviewpilot-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set}"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+    networks:
+      - internal
+
+  backend:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+      target: production
+    container_name: interviewpilot-backend
+    restart: unless-stopped
+    env_file:
+      - ${ENV_FILE:-.env.production}
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
+      SESSION_SECURE_COOKIE: "true"
+      BROADCAST_CONNECTION: reverb
+      WHISPER_URL: http://stt:8001
+      PIPER_URL: http://tts:8002
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - backend_storage:/var/www/html/storage/app
+      - backend_public:/var/www/html/public
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - internal
+
+  backend-nginx:
+    image: nginx:1.27-alpine
+    container_name: interviewpilot-backend-nginx
+    restart: unless-stopped
+    volumes:
+      - ./deploy/nginx/backend.conf:/etc/nginx/conf.d/default.conf:ro
+      - backend_public:/var/www/html/public:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/up || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - internal
+
+  reverb:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+      target: production
+    container_name: interviewpilot-reverb
+    restart: unless-stopped
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    env_file:
+      - ${ENV_FILE:-.env.production}
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      REDIS_HOST: redis
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
+      SESSION_SECURE_COOKIE: "true"
+      BROADCAST_CONNECTION: reverb
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - internal
+
+  queue:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+      target: production
+    container_name: interviewpilot-queue
+    restart: unless-stopped
+    command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=180", "--max-time=3600"]
+    env_file:
+      - ${ENV_FILE:-.env.production}
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      REDIS_HOST: redis
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
+      SESSION_SECURE_COOKIE: "true"
+      BROADCAST_CONNECTION: reverb
+      WHISPER_URL: http://stt:8001
+      PIPER_URL: http://tts:8002
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - backend_storage:/var/www/html/storage/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - internal
+
+  scheduler:
+    build:
+      context: ./apps/backend
+      dockerfile: Dockerfile
+      target: production
+    container_name: interviewpilot-scheduler
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    env_file:
+      - ${ENV_FILE:-.env.production}
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      REDIS_HOST: redis
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      SESSION_DRIVER: redis
+      SESSION_SECURE_COOKIE: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - internal
+
+  frontend:
+    build:
+      context: ./apps/frontend
+      dockerfile: Dockerfile
+      target: production
+      args:
+        VITE_API_URL: https://${DOMAIN}/api
+        VITE_REVERB_APP_KEY: ${REVERB_APP_KEY}
+        VITE_REVERB_HOST: ${DOMAIN}
+        VITE_REVERB_PORT: 443
+        VITE_REVERB_SCHEME: https
+    container_name: interviewpilot-frontend
+    restart: unless-stopped
+    networks:
+      - internal
+
+  stt:
+    build:
+      context: ./services/stt
+      dockerfile: Dockerfile
+    container_name: interviewpilot-stt
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      SPEECH_SERVICE_SECRET: ${SPEECH_SERVICE_SECRET:?SPEECH_SERVICE_SECRET must be set}
+      WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-small}
+      WHISPER_DEVICE: ${WHISPER_DEVICE:-cpu}
+      WHISPER_COMPUTE_TYPE: ${WHISPER_COMPUTE_TYPE:-int8}
+      MAX_AUDIO_BYTES: ${MAX_AUDIO_BYTES:-20971520}
+      MAX_AUDIO_DURATION_SECONDS: ${MAX_AUDIO_DURATION_SECONDS:-180}
+      MAX_CONCURRENT_REQUESTS: ${STT_MAX_CONCURRENT:-2}
+    volumes:
+      - stt_cache:/home/appuser/.cache/huggingface
+    mem_limit: 4g
+    cpus: 2.0
+    networks:
+      - internal
+
+  tts:
+    build:
+      context: ./services/tts
+      dockerfile: Dockerfile
+    container_name: interviewpilot-tts
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      SPEECH_SERVICE_SECRET: ${SPEECH_SERVICE_SECRET:?SPEECH_SERVICE_SECRET must be set}
+      TTS_MAX_TEXT_LENGTH: ${TTS_MAX_TEXT_LENGTH:-2000}
+      TTS_TIMEOUT_SECONDS: ${TTS_TIMEOUT_SECONDS:-25}
+      MAX_CONCURRENT_REQUESTS: ${TTS_MAX_CONCURRENT:-4}
+    mem_limit: 1g
+    cpus: 1.0
+    networks:
+      - internal
+
+  ollama:
+    image: ollama/ollama:0.6.2
+    container_name: interviewpilot-ollama
+    restart: unless-stopped
+    profiles: ["ollama"]
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    mem_limit: 8g
+    networks:
+      - internal
+
+networks:
+  edge:
+    driver: bridge
+  internal:
+    driver: bridge
+    internal: false
+
+volumes:
+  pgdata:
+  redisdata:
+  backend_storage:
+  backend_public:
+  caddy_data:
+  caddy_config:
+  stt_cache:
+  ollama_data:

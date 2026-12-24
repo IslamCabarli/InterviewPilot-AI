@@ -4,13 +4,18 @@ services:
     container_name: interviewpilot-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: interviewpilot
-      POSTGRES_USER: interviewpilot
-      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: ${DB_DATABASE:-interviewpilot}
+      POSTGRES_USER: ${DB_USERNAME:-interviewpilot}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-dev_local_password}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-interviewpilot} -d ${DB_DATABASE:-interviewpilot}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - interviewpilot
 
@@ -19,9 +24,14 @@ services:
     container_name: interviewpilot-redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - interviewpilot
 
@@ -29,18 +39,37 @@ services:
     build:
       context: ./apps/backend
       dockerfile: Dockerfile
+      target: dev
     container_name: interviewpilot-backend
     restart: unless-stopped
     environment:
-      - OLLAMA_URL=http://ollama:11434
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_DATABASE: ${DB_DATABASE:-interviewpilot}
+      DB_USERNAME: ${DB_USERNAME:-interviewpilot}
+      DB_PASSWORD: ${DB_PASSWORD:-dev_local_password}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: redis
+      BROADCAST_CONNECTION: reverb
+      REVERB_HOST: reverb
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      WHISPER_URL: ${WHISPER_URL:-http://host.docker.internal:8001}
+      PIPER_URL: ${PIPER_URL:-http://host.docker.internal:8002}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./apps/backend:/var/www/html
       - backend_vendor:/var/www/html/vendor
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - interviewpilot
 
@@ -48,17 +77,28 @@ services:
     build:
       context: ./apps/backend
       dockerfile: Dockerfile
+      target: dev
     container_name: interviewpilot-reverb
     restart: unless-stopped
-    command: php artisan reverb:start --host=0.0.0.0
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_DATABASE: ${DB_DATABASE:-interviewpilot}
+      DB_USERNAME: ${DB_USERNAME:-interviewpilot}
+      DB_PASSWORD: ${DB_PASSWORD:-dev_local_password}
+      REDIS_HOST: redis
+      BROADCAST_CONNECTION: reverb
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./apps/backend:/var/www/html
       - backend_vendor:/var/www/html/vendor
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - interviewpilot
 
@@ -66,15 +106,29 @@ services:
     build:
       context: ./apps/backend
       dockerfile: Dockerfile
+      target: dev
     container_name: interviewpilot-queue
     restart: unless-stopped
     command: php artisan queue:work --tries=3
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_DATABASE: ${DB_DATABASE:-interviewpilot}
+      DB_USERNAME: ${DB_USERNAME:-interviewpilot}
+      DB_PASSWORD: ${DB_PASSWORD:-dev_local_password}
+      REDIS_HOST: redis
+      QUEUE_CONNECTION: redis
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./apps/backend:/var/www/html
       - backend_vendor:/var/www/html/vendor
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - interviewpilot
 
@@ -82,14 +136,31 @@ services:
     build:
       context: ./apps/frontend
       dockerfile: Dockerfile
+      target: dev
     container_name: interviewpilot-frontend
     restart: unless-stopped
     ports:
-      - "5173:5173"
-      - "4173:4173"
+      - "127.0.0.1:5173:5173"
     volumes:
       - ./apps/frontend:/app
       - /app/node_modules
+    networks:
+      - interviewpilot
+
+  ollama:
+    image: ollama/ollama:0.6.2
+    container_name: interviewpilot-ollama
+    restart: unless-stopped
+    profiles: ["ollama"]
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
     networks:
       - interviewpilot
 
@@ -101,3 +172,4 @@ volumes:
   pgdata:
   redisdata:
   backend_vendor:
+  ollama_data:
