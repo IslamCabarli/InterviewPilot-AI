@@ -1,5 +1,6 @@
 import Echo from 'laravel-echo'
 import Pusher from 'pusher-js'
+import { api } from './axios'
 
 declare global {
   interface Window {
@@ -10,8 +11,6 @@ declare global {
 window.Pusher = Pusher
 
 export const createEcho = () => {
-  const token = localStorage.getItem('token')
-
   return new Echo({
     broadcaster: 'reverb',
     key: import.meta.env.VITE_REVERB_APP_KEY,
@@ -20,11 +19,16 @@ export const createEcho = () => {
     wssPort: Number(import.meta.env.VITE_REVERB_PORT),
     forceTLS: (import.meta.env.VITE_REVERB_SCHEME ?? 'http') === 'https',
     enabledTransports: ['ws', 'wss'],
-    authEndpoint: `${import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000/api'}/broadcasting/auth`,
-    auth: {
-      headers: {
-        Authorization: `Bearer ${token}`,
+    authorizer: (channel) => ({
+      authorize: (socketId, callback) => {
+        api
+          .post('/broadcasting/auth', {
+            socket_id: socketId,
+            channel_name: channel.name,
+          })
+          .then((response) => callback(null, response.data))
+          .catch((error: unknown) => callback(error as Error, null))
       },
-    },
+    }),
   })
 }

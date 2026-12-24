@@ -18,12 +18,23 @@ return [
     |
     */
 
-    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
-        '%s%s',
-        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
-        Sanctum::currentApplicationUrlWithPort(),
-        // Sanctum::currentRequestHost(),
-    ))),
+    'stateful' => array_values(array_unique(array_filter(array_map(
+        'trim',
+        explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
+            '%s,%s%s',
+            'localhost,localhost:3000,localhost:5173,127.0.0.1,127.0.0.1:8000,127.0.0.1:5173,::1',
+            implode(',', array_filter(array_map(
+                static function (string $url): ?string {
+                    $host = parse_url(trim($url), PHP_URL_HOST);
+                    $port = parse_url(trim($url), PHP_URL_PORT);
+
+                    return $host ? ($port ? "{$host}:{$port}" : $host) : null;
+                },
+                explode(',', (string) env('FRONTEND_URL', 'http://localhost:5173'))
+            ))),
+            Sanctum::currentApplicationUrlWithPort(),
+        ))),
+    )))),
 
     /*
     |--------------------------------------------------------------------------
@@ -50,7 +61,7 @@ return [
     |
     */
 
-    'expiration' => null,
+    'expiration' => (int) env('SANCTUM_EXPIRATION', 60 * 24),
 
     /*
     |--------------------------------------------------------------------------

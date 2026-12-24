@@ -11,6 +11,9 @@ vi.mock('../api/auth', () => ({
   loginRequest: vi.fn(),
   registerRequest: vi.fn(),
   logoutRequest: vi.fn(),
+  logoutAllRequest: vi.fn(),
+  resendVerificationRequest: vi.fn(),
+  deleteAccountRequest: vi.fn(),
 }))
 
 function setup() {
@@ -27,10 +30,10 @@ function setup() {
 describe('useLogout', () => {
   beforeEach(() => {
     vi.resetAllMocks()
-    useAuthStore.setState({ token: 'abc' })
+    useAuthStore.setState({ hasSession: true })
   })
 
-  it('clears the token and every cached query so the next user never sees stale data', async () => {
+  it('clears the session and every cached query so the next user never sees stale data', async () => {
     vi.mocked(logoutRequest).mockResolvedValue(undefined)
     const { queryClient, result } = setup()
 
@@ -38,7 +41,7 @@ describe('useLogout', () => {
       await result.current.mutateAsync()
     })
 
-    expect(useAuthStore.getState().token).toBeNull()
+    expect(useAuthStore.getState().hasSession).toBe(false)
     expect(queryClient.getQueryData(['dashboard-stats'])).toBeUndefined()
   })
 
@@ -50,7 +53,7 @@ describe('useLogout', () => {
       await result.current.mutateAsync().catch(() => undefined)
     })
 
-    expect(useAuthStore.getState().token).toBeNull()
+    expect(useAuthStore.getState().hasSession).toBe(false)
     expect(queryClient.getQueryData(['dashboard-stats'])).toBeUndefined()
   })
 })

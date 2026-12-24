@@ -14,12 +14,12 @@ interface BillingStatusOptions {
 }
 
 export function useBillingStatus({ pollUntilPaid = false }: BillingStatusOptions = {}) {
-  const token = useAuthStore((s) => s.token)
+  const hasSession = useAuthStore((s) => s.hasSession)
 
   return useQuery({
     queryKey: billingKeys.status,
     queryFn: getBillingStatus,
-    enabled: !!token,
+    enabled: hasSession,
     staleTime: 60 * 1000,
     refetchOnMount: pollUntilPaid ? 'always' : true,
     refetchInterval: pollUntilPaid ? (query) => (query.state.data?.plan === 'free' ? 2000 : false) : false,

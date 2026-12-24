@@ -1,21 +1,22 @@
 import { create } from 'zustand'
 
-const TOKEN_STORAGE_KEY = 'token'
+// Köhnə versiyalardan qalmış localStorage token-ını təmizlə (artıq HttpOnly Sanctum cookie işlənir)
+if (typeof window !== 'undefined') {
+  try {
+    window.localStorage.removeItem('token')
+  } catch {
+    // storage əlçatan olmaya bilər
+  }
+}
 
 interface AuthState {
-  token: string | null
-  setToken: (token: string) => void
-  clearToken: () => void
+  hasSession: boolean
+  markAuthenticated: () => void
+  clearSession: () => void
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
-  token: localStorage.getItem(TOKEN_STORAGE_KEY),
-  setToken: (token) => {
-    localStorage.setItem(TOKEN_STORAGE_KEY, token)
-    set({ token })
-  },
-  clearToken: () => {
-    localStorage.removeItem(TOKEN_STORAGE_KEY)
-    set({ token: null })
-  },
+  hasSession: true,
+  markAuthenticated: () => set({ hasSession: true }),
+  clearSession: () => set({ hasSession: false }),
 }))
