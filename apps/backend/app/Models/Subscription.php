@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Fillable([
     'user_id', 'provider', 'provider_subscription_id', 'provider_customer_id',
     'plan', 'interval', 'status', 'current_period_start', 'current_period_end',
-    'cancel_at_period_end', 'ends_at',
+    'cancel_at_period_end', 'ends_at', 'provider_updated_at',
 ])]
 class Subscription extends Model
 {
@@ -19,6 +19,7 @@ class Subscription extends Model
             'current_period_start' => 'datetime',
             'current_period_end' => 'datetime',
             'ends_at' => 'datetime',
+            'provider_updated_at' => 'datetime',
             'cancel_at_period_end' => 'boolean',
         ];
     }

@@ -114,15 +114,17 @@ class PolarBillingProvider implements BillingProvider
             type: $type,
             payload: $event,
             subscription: str_starts_with($type, 'subscription.')
-                ? $this->snapshot($event['data'] ?? [])
+                ? $this->snapshot($event['data'] ?? [], CarbonImmutable::createFromTimestamp((int) $timestamp))
                 : null,
         );
     }
 
-    private function snapshot(array $data): SubscriptionSnapshot
+    private function snapshot(array $data, ?CarbonImmutable $fallbackTimestamp = null): SubscriptionSnapshot
     {
         [$plan, $interval] = $this->resolveProduct($data['product_id'] ?? ($data['product']['id'] ?? null));
         $userId = $data['customer']['external_id'] ?? ($data['metadata']['user_id'] ?? null);
+        $providerUpdatedAt = $this->date($data['modified_at'] ?? ($data['updated_at'] ?? ($data['created_at'] ?? null)))
+            ?? $fallbackTimestamp;
 
         return new SubscriptionSnapshot(
             providerSubscriptionId: (string) $data['id'],
@@ -135,6 +137,7 @@ class PolarBillingProvider implements BillingProvider
             periodEnd: $this->date($data['current_period_end'] ?? null),
             cancelAtPeriodEnd: (bool) ($data['cancel_at_period_end'] ?? false),
             endsAt: $this->date($data['ends_at'] ?? null),
+            providerUpdatedAt: $providerUpdatedAt,
         );
     }
 

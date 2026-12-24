@@ -5,6 +5,7 @@ namespace App\Services\Billing;
 use App\Models\BillingEvent;
 use App\Models\Subscription;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
@@ -22,6 +23,8 @@ class BillingEventProcessor
             return;
         }
 
+        $record->increment('attempts');
+
         try {
             if ($event->subscription !== null) {
                 $this->syncSubscription($provider, $event->subscription);
@@ -32,19 +35,46 @@ class BillingEventProcessor
             // Xətanı yazırıq, amma 2xx qaytarırıq: Polar ardıcıl uğursuzluqda endpoint-i söndürür
             report($e);
             $record->update(['error' => $e->getMessage()]);
+
+            Log::error('Billing webhook processing failed', [
+                'provider' => $provider,
+                'event_id' => $event->id,
+                'type' => $event->type,
+                'attempts' => $record->attempts,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 
-    private function syncSubscription(string $provider, SubscriptionSnapshot $s): void
+    public function syncSubscription(string $provider, SubscriptionSnapshot $s): void
     {
         if ($s->plan === null) {
             throw new RuntimeException("Naməlum məhsul, abunə: {$s->providerSubscriptionId}");
         }
 
-        $userId = $s->userId ?? Subscription::query()
+        $existing = Subscription::query()
             ->where('provider', $provider)
             ->where('provider_subscription_id', $s->providerSubscriptionId)
-            ->value('user_id');
+            ->first();
+
+        // Köhnə (sıra xaricində gəlmiş) event-in yeni abunəlik vəziyyətini geri qaytarmasının qarşısını al
+        if (
+            $existing !== null
+            && $existing->provider_updated_at !== null
+            && $s->providerUpdatedAt !== null
+            && $s->providerUpdatedAt->lt($existing->provider_updated_at)
+        ) {
+            Log::warning('Ignoring out-of-order billing subscription event', [
+                'provider' => $provider,
+                'provider_subscription_id' => $s->providerSubscriptionId,
+                'incoming_updated_at' => $s->providerUpdatedAt->toIso8601String(),
+                'current_updated_at' => $existing->provider_updated_at->toIso8601String(),
+            ]);
+
+            return;
+        }
+
+        $userId = $s->userId ?? $existing?->user_id;
 
         if (! $userId || ! User::whereKey($userId)->exists()) {
             throw new RuntimeException("İstifadəçi tapılmadı, abunə: {$s->providerSubscriptionId}");
@@ -62,6 +92,7 @@ class BillingEventProcessor
                 'current_period_end' => $s->periodEnd,
                 'cancel_at_period_end' => $s->cancelAtPeriodEnd,
                 'ends_at' => $s->endsAt,
+                'provider_updated_at' => $s->providerUpdatedAt ?? now(),
             ],
         );
     }

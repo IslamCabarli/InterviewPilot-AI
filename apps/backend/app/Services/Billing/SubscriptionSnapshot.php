@@ -17,5 +17,6 @@ final readonly class SubscriptionSnapshot
         public ?CarbonImmutable $periodEnd,
         public bool $cancelAtPeriodEnd,
         public ?CarbonImmutable $endsAt,
+        public ?CarbonImmutable $providerUpdatedAt = null,
     ) {}
 }
