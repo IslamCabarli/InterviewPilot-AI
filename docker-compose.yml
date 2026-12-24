@@ -45,6 +45,7 @@ services:
       DB_DATABASE: ${DB_DATABASE:-interviewpilot}
       DB_USERNAME: ${DB_USERNAME:-interviewpilot}
       DB_PASSWORD: ${DB_PASSWORD:-dev_local_password}
+      REDIS_CLIENT: predis
       REDIS_HOST: redis
       REDIS_PORT: 6379
       CACHE_STORE: redis
@@ -83,6 +84,7 @@ services:
       DB_DATABASE: ${DB_DATABASE:-interviewpilot}
       DB_USERNAME: ${DB_USERNAME:-interviewpilot}
       DB_PASSWORD: ${DB_PASSWORD:-dev_local_password}
+      REDIS_CLIENT: predis
       REDIS_HOST: redis
       BROADCAST_CONNECTION: reverb
     ports:
@@ -112,6 +114,7 @@ services:
       DB_DATABASE: ${DB_DATABASE:-interviewpilot}
       DB_USERNAME: ${DB_USERNAME:-interviewpilot}
       DB_PASSWORD: ${DB_PASSWORD:-dev_local_password}
+      REDIS_CLIENT: predis
       REDIS_HOST: redis
       QUEUE_CONNECTION: redis
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
