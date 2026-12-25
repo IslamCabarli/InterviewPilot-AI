@@ -22,8 +22,8 @@ class AuthControllerTest extends TestCase
         $response = $this->postJson('/api/auth/register', [
             'name' => 'islam',
             'email' => 'test@gmail.com',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
         ]);
 
         $response->assertStatus(201)
@@ -34,13 +34,28 @@ class AuthControllerTest extends TestCase
         $this->assertTrue($user->hasRole('user'));
     }
 
+    public function test_registration_rejects_weak_passwords(): void
+    {
+        foreach (['password123!', 'PASSWORD123!', 'Password!!!', 'Password123'] as $index => $weak) {
+            $response = $this->postJson('/api/auth/register', [
+                'name' => 'Weak User',
+                'email' => "weak{$index}@example.com",
+                'password' => $weak,
+                'password_confirmation' => $weak,
+            ]);
+
+            $response->assertStatus(422)
+                ->assertJsonValidationErrors(['password']);
+        }
+    }
+
     public function test_registration_cannot_assign_admin_role_via_request(): void
     {
         $response = $this->postJson('/api/auth/register', [
             'name' => 'Attacker',
             'email' => 'attacker@gmail.com',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
             'role' => 'admin',
         ]);
 
@@ -56,8 +71,8 @@ class AuthControllerTest extends TestCase
         $response = $this->postJson('/api/auth/register', [
             'name' => 'Test',
             'email' => 'test2@example.com',
-            'password' => 'password123',
-            'password_confirmation' => 'different',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Different123!',
         ]);
 
         $response->assertStatus(422)
@@ -71,8 +86,8 @@ class AuthControllerTest extends TestCase
         $response = $this->postJson('/api/auth/register', [
             'name' => 'Test',
             'email' => 'existing@example.com',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
         ]);
 
         $response->assertStatus(422)

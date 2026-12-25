@@ -62,7 +62,7 @@ export default function Register() {
           label="Şifrə"
           type="password"
           autoComplete="new-password"
-          hint="Ən azı 8 simvol"
+          hint="Ən azı 8 simvol, böyük və kiçik hərf, rəqəm və xüsusi simvol"
           error={errors.password?.message}
           {...register('password')}
         />

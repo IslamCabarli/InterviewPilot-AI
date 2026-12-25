@@ -27,8 +27,8 @@ describe('Register', () => {
 
     await user.type(screen.getByLabelText('Ad Soyad'), 'Test User')
     await user.type(screen.getByLabelText('Email'), 'test@example.com')
-    await user.type(screen.getByLabelText('Şifrə'), 'password123')
-    await user.type(screen.getByLabelText('Şifrəni təsdiqlə'), 'different123')
+    await user.type(screen.getByLabelText('Şifrə'), 'Password123!')
+    await user.type(screen.getByLabelText('Şifrəni təsdiqlə'), 'Different123!')
     await user.click(screen.getByRole('button', { name: 'Qeydiyyatdan keç' }))
 
     expect(await screen.findByText('Şifrələr uyğun gəlmir')).toBeInTheDocument()

@@ -191,8 +191,8 @@ class ProductionSecurityTest extends TestCase
         $this->postJson('/api/auth/reset-password', [
             'token' => $resetToken,
             'email' => $user->email,
-            'password' => 'newpassword123',
-            'password_confirmation' => 'newpassword123',
+            'password' => 'NewPassword123!',
+            'password_confirmation' => 'NewPassword123!',
         ])->assertOk();
 
         $this->assertSame(0, $user->tokens()->count());
@@ -204,7 +204,7 @@ class ProductionSecurityTest extends TestCase
 
         // Delete account with correct password removes user and CV file
         $this->actingAs($user->fresh(), 'sanctum')
-            ->deleteJson('/api/auth/account', ['password' => 'newpassword123'])
+            ->deleteJson('/api/auth/account', ['password' => 'NewPassword123!'])
             ->assertOk();
 
         $this->assertDatabaseMissing('users', ['id' => $user->id]);

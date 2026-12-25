@@ -4,8 +4,8 @@ import { loginSchema, registerSchema } from './validation'
 const valid = {
   name: 'Test User',
   email: 'test@example.com',
-  password: 'password123',
-  password_confirmation: 'password123',
+  password: 'Password123!',
+  password_confirmation: 'Password123!',
 }
 
 describe('registerSchema', () => {
@@ -23,7 +23,7 @@ describe('registerSchema', () => {
   })
 
   it('rejects mismatched passwords with a clear message', () => {
-    const result = registerSchema.safeParse({ ...valid, password_confirmation: 'different123' })
+    const result = registerSchema.safeParse({ ...valid, password_confirmation: 'Different123!' })
 
     expect(result.success).toBe(false)
     if (!result.success) {
@@ -34,11 +34,22 @@ describe('registerSchema', () => {
   it('rejects a password shorter than 8 characters', () => {
     const result = registerSchema.safeParse({
       ...valid,
-      password: 'short',
-      password_confirmation: 'short',
+      password: 'Ab1!',
+      password_confirmation: 'Ab1!',
     })
 
     expect(result.success).toBe(false)
+  })
+
+  it('rejects passwords missing uppercase, lowercase, number, or symbol', () => {
+    for (const weak of ['password123!', 'PASSWORD123!', 'Password!!!', 'Password123']) {
+      const result = registerSchema.safeParse({
+        ...valid,
+        password: weak,
+        password_confirmation: weak,
+      })
+      expect(result.success).toBe(false)
+    }
   })
 })
 
