@@ -30,9 +30,8 @@ class UsersTable
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('cv_path')
-                    ->searchable(),
                 TextColumn::make('cv_uploaded_at')
+                    ->label('CV uploaded at')
                     ->dateTime()
                     ->sortable(),
             ])

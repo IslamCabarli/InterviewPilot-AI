@@ -26,11 +26,23 @@ export function useBillingStatus({ pollUntilPaid = false }: BillingStatusOptions
   })
 }
 
+function redirectToSafeUrl(url: string) {
+  const parsed = new URL(url)
+  if (parsed.protocol !== 'https:') {
+    throw new Error('Etibarsız yönləndirmə ünvanı.')
+  }
+  window.location.assign(parsed.toString())
+}
+
 export function useCheckout() {
   return useMutation({
     mutationFn: (interval: BillingInterval) => createCheckout(interval),
     onSuccess: (url) => {
-      window.location.assign(url)
+      try {
+        redirectToSafeUrl(url)
+      } catch {
+        toast.error('Could not start checkout. Please try again.')
+      }
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error, 'Could not start checkout. Please try again.'))
@@ -42,7 +54,11 @@ export function usePortal() {
   return useMutation({
     mutationFn: createPortal,
     onSuccess: (url) => {
-      window.location.assign(url)
+      try {
+        redirectToSafeUrl(url)
+      } catch {
+        toast.error('Could not open the billing portal. Please try again.')
+      }
     },
     onError: (error) => {
       toast.error(getApiErrorMessage(error, 'Could not open the billing portal. Please try again.'))

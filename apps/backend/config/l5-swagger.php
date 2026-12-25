@@ -69,10 +69,10 @@ return [
              * Middleware allows to prevent unexpected access to API documentation
              */
             'middleware' => [
-                'api' => [],
-                'asset' => [],
-                'docs' => [],
-                'oauth2_callback' => [],
+                'api' => [\App\Http\Middleware\RestrictSwaggerInProduction::class],
+                'asset' => [\App\Http\Middleware\RestrictSwaggerInProduction::class],
+                'docs' => [\App\Http\Middleware\RestrictSwaggerInProduction::class],
+                'oauth2_callback' => [\App\Http\Middleware\RestrictSwaggerInProduction::class],
             ],
 
             /*

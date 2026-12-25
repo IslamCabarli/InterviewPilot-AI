@@ -49,7 +49,7 @@ class InterviewController extends Controller
     public function start(Request $request)
     {
         $validated = $request->validate([
-            'type' => ['required', 'string', 'max:64'],
+            'type' => ['required', 'string', 'in:backend,frontend,fullstack,devops,system-design,hr'],
             'difficulty' => ['required', 'string', 'in:easy,medium,hard,senior'],
             'use_cv' => ['boolean'],
         ]);
