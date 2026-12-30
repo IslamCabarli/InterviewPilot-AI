@@ -45,6 +45,15 @@ return [
         'keep_alive' => env('OLLAMA_KEEP_ALIVE', '30m'),
     ],
 
+    'gemini' => [
+        'api_key' => env('GEMINI_API_KEY', ''),
+        'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
+        'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+        'timeout' => (int) env('GEMINI_TIMEOUT', 60),
+        'max_tokens' => (int) env('GEMINI_MAX_TOKENS', 1024),
+        'max_tokens_json' => (int) env('GEMINI_MAX_TOKENS_JSON', 2048),
+    ],
+
     'whisper' => [
         'url' => env('WHISPER_URL', 'http://localhost:8001'),
         'timeout' => (int) env('WHISPER_TIMEOUT', 60),

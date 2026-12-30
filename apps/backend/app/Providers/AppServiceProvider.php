@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Services\Ai\AiProviderInterface;
+use App\Services\Ai\GeminiProvider;
 use App\Services\Ai\OllamaProvider;
 use App\Services\Billing\BillingProvider;
 use App\Services\Billing\PolarBillingProvider;
@@ -26,6 +27,7 @@ class AppServiceProvider extends ServiceProvider
         // AI Provider
         $this->app->bind(AiProviderInterface::class, function () {
             return match (config('services.ai_provider', 'ollama')) {
+                'gemini' => new GeminiProvider,
                 'ollama' => new OllamaProvider,
                 default => new OllamaProvider,
             };
