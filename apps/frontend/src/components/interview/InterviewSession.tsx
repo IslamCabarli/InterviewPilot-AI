@@ -4,6 +4,7 @@ import { Send, Volume2, VolumeX } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { completeInterview, resumeInterview, submitAnswer } from '../../api/interview'
 import { transcribeAudio } from '../../api/speech'
+import { useBillingStatus } from '../../billing/queries'
 import { useAudioRecorder } from '../../hooks/useAudioRecorder'
 import { useSpeech } from '../../hooks/useSpeech'
 import { createEcho } from '../../lib/echo'
@@ -62,6 +63,10 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   const bottomRef = useRef<HTMLDivElement>(null)
   const streamSpeechRef = useRef({ buffer: '', streamedAny: false })
   const resumedRef = useRef(false)
+  const { data: billing } = useBillingStatus()
+  const canUseVoice = billing?.limits.voice ?? false
+  const canUseVoiceRef = useRef(canUseVoice)
+  canUseVoiceRef.current = canUseVoice
 
   const { isRecording, stream, startRecording, stopRecording } = useAudioRecorder()
   const {
@@ -85,10 +90,12 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
     setStreamingText('')
 
     const speechState = streamSpeechRef.current
-    if (!speechState.streamedAny) {
-      speak(question.content)
-    } else if (speechState.buffer.trim()) {
-      enqueueSpeech(speechState.buffer)
+    if (canUseVoiceRef.current) {
+      if (!speechState.streamedAny) {
+        speak(question.content)
+      } else if (speechState.buffer.trim()) {
+        enqueueSpeech(speechState.buffer)
+      }
     }
     streamSpeechRef.current = { buffer: '', streamedAny: false }
   }
@@ -146,6 +153,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
       .listen('.AiResponseChunk', (data: { chunk: string; done: boolean }) => {
         if (!data.done) {
           setStreamingText((prev) => prev + data.chunk)
+          if (!canUseVoiceRef.current) return
           const { sentences, remainder } = extractCompleteSentences(
             streamSpeechRef.current.buffer + data.chunk,
           )
@@ -154,7 +162,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
             streamSpeechRef.current.streamedAny = true
             enqueueSpeech(sentence)
           }
-        } else if (streamSpeechRef.current.buffer.trim()) {
+        } else if (canUseVoiceRef.current && streamSpeechRef.current.buffer.trim()) {
           const tail = streamSpeechRef.current.buffer.trim()
           streamSpeechRef.current.buffer = ''
           streamSpeechRef.current.streamedAny = true
@@ -176,10 +184,10 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   }, [seed.needsResume, resumeMutation])
 
   useEffect(() => {
-    if (!seed.speakInitial) return
+    if (!seed.speakInitial || !canUseVoice) return
     const last = seed.messages[seed.messages.length - 1]
     if (last?.role === 'ai') speak(last.content)
-  }, [seed, speak])
+  }, [seed, speak, canUseVoice])
 
   const isThinking = answerMutation.isPending || resumeMutation.isPending
 
@@ -267,7 +275,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {voiceEnabled && (
+            {canUseVoice && voiceEnabled && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -279,21 +287,23 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                 {voiceSpeed}x
               </Button>
             )}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-8 px-0"
-              onClick={toggleVoice}
-              aria-label="AI səsi"
-              aria-pressed={voiceEnabled}
-              title={voiceEnabled ? 'AI səsini söndür' : 'AI səsini aç'}
-            >
-              {voiceEnabled ? (
-                <Volume2 className="h-4 w-4" aria-hidden />
-              ) : (
-                <VolumeX className="h-4 w-4" aria-hidden />
-              )}
-            </Button>
+            {canUseVoice && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-8 px-0"
+                onClick={toggleVoice}
+                aria-label="AI səsi"
+                aria-pressed={voiceEnabled}
+                title={voiceEnabled ? 'AI səsini söndür' : 'AI səsini aç'}
+              >
+                {voiceEnabled ? (
+                  <Volume2 className="h-4 w-4" aria-hidden />
+                ) : (
+                  <VolumeX className="h-4 w-4" aria-hidden />
+                )}
+              </Button>
+            )}
             <Button
               variant="secondary"
               size="sm"
@@ -334,11 +344,13 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
 
         <div className="border-t border-border py-4">
           <div className="flex items-end gap-2">
-            <MicButton
-              isRecording={isRecording}
-              isProcessing={isTranscribing}
-              onClick={handleMicClick}
-            />
+            {canUseVoice && (
+              <MicButton
+                isRecording={isRecording}
+                isProcessing={isTranscribing}
+                onClick={handleMicClick}
+              />
+            )}
 
             <div className="min-w-0 flex-1">
               {isRecording ? (
@@ -357,7 +369,9 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                   placeholder={
                     isTranscribing
                       ? 'Mətnə çevrilir...'
-                      : 'Cavabını yaz və ya mikrofonla danış...'
+                      : canUseVoice
+                        ? 'Cavabını yaz və ya mikrofonla danış...'
+                        : 'Cavabını yaz...'
                   }
                 />
               )}
