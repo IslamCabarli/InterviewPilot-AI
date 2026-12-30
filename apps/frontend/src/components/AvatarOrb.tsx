@@ -2,7 +2,7 @@ import { motion, type Transition } from 'framer-motion'
 import { cn } from '../lib/cn'
 
 export type AvatarState = 'idle' | 'speaking' | 'listening' | 'thinking'
-type AvatarSize = 'md' | 'lg'
+type AvatarSize = 'sm' | 'md' | 'lg'
 
 interface AvatarOrbProps {
   state: AvatarState
@@ -17,6 +17,7 @@ const labels: Record<AvatarState, string> = {
 }
 
 const sizes: Record<AvatarSize, { box: string; orb: string }> = {
+  sm: { box: 'h-9 w-9', orb: 'h-6 w-6' },
   md: { box: 'h-16 w-16', orb: 'h-11 w-11' },
   lg: { box: 'h-24 w-24', orb: 'h-16 w-16' },
 }
@@ -44,7 +45,7 @@ const transitions: Record<AvatarState, Transition> = {
 
 export default function AvatarOrb({ state, size = 'md' }: AvatarOrbProps) {
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div className={cn('flex flex-col items-center', size === 'sm' ? 'gap-0.5' : 'gap-2')}>
       <div className={cn('relative flex items-center justify-center', sizes[size].box)}>
         {state === 'listening' && (
           <motion.span
@@ -65,7 +66,10 @@ export default function AvatarOrb({ state, size = 'md' }: AvatarOrbProps) {
 
       <p
         role="status"
-        className="font-mono text-[11px] uppercase tracking-wide text-text-secondary"
+        className={cn(
+          'font-mono uppercase tracking-wide text-text-secondary',
+          size === 'sm' ? 'text-[10px]' : 'text-[11px]',
+        )}
       >
         {labels[state]}
       </p>

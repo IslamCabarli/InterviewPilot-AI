@@ -43,11 +43,11 @@ export default function ChatBubble({ role, content, streaming = false }: ChatBub
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
-      className={cn('flex', isAi ? 'justify-start' : 'justify-end')}
+      className={cn('flex w-full', isAi ? 'justify-start' : 'justify-end')}
     >
       <div
         className={cn(
-          'max-w-[88%] rounded-lg px-4 py-3 text-sm leading-relaxed sm:max-w-[85%]',
+          'min-w-0 max-w-[90%] break-words rounded-lg px-4 py-3 text-sm leading-relaxed sm:max-w-[78%]',
           isAi
             ? 'border border-border bg-surface text-text-primary'
             : 'bg-accent text-accent-foreground',
@@ -66,7 +66,7 @@ export default function ChatBubble({ role, content, streaming = false }: ChatBub
             part.type === 'code' ? (
               <div
                 key={index}
-                className="overflow-x-auto rounded-md border border-border/60 bg-[#0e0f12] text-[#ececee]"
+                className="max-w-full overflow-x-auto rounded-md border border-border/60 bg-[#0e0f12] text-[#ececee]"
               >
                 <div className="border-b border-white/10 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-[#9a9ea6]">
                   {part.lang}
@@ -76,7 +76,7 @@ export default function ChatBubble({ role, content, streaming = false }: ChatBub
                 </pre>
               </div>
             ) : (
-              <p key={index} className="whitespace-pre-wrap">
+              <p key={index} className="whitespace-pre-wrap break-words">
                 {part.content}
                 {streaming && index === parts.length - 1 && (
                   <span

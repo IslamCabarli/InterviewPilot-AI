@@ -359,15 +359,20 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
 
   return (
     <PageTransition className="h-full">
-      <div className="mx-auto flex h-full max-w-2xl flex-col px-4 sm:px-8">
+      <div className="mx-auto flex h-full w-full max-w-5xl flex-col px-4 sm:px-6 lg:px-8">
 
-        <header className="flex items-center justify-between gap-3 border-b border-border py-4">
-          <div className="min-w-0">
-            <h1 className="truncate font-display text-lg font-semibold tracking-tight">
-              {getTypeLabel(seed.type)} müsahibəsi
-            </h1>
-            <div className="mt-1.5">
-              <Badge>{getDifficultyLabel(seed.difficulty)}</Badge>
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="shrink-0">
+              <AvatarOrb state={avatarState} size="sm" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate font-display text-lg font-semibold tracking-tight">
+                {getTypeLabel(seed.type)} müsahibəsi
+              </h1>
+              <div className="mt-1">
+                <Badge>{getDifficultyLabel(seed.difficulty)}</Badge>
+              </div>
             </div>
           </div>
 
@@ -427,16 +432,12 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
           </div>
         </header>
 
-        <div className="flex justify-center py-5 [@media(max-height:640px)]:hidden">
-          <AvatarOrb state={avatarState} size="lg" />
-        </div>
-
-        <div className="flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto py-4">
           <div
             role="log"
             aria-live="polite"
             aria-label="Müsahibə söhbəti"
-            className="flex flex-col gap-4 pb-4"
+            className="flex flex-col gap-5 pb-4"
           >
             {messages.map((message, index) => (
               <ChatBubble key={index} role={message.role} content={message.content} />
@@ -453,7 +454,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
           </div>
         </div>
 
-        <div className="border-t border-border py-4">
+        <div className="shrink-0 border-t border-border py-3">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div
               role="tablist"

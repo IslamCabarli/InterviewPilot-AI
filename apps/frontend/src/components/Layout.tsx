@@ -17,18 +17,18 @@ export default function Layout() {
   }, [pathname])
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-bg text-text-primary">
+    <div className="flex h-dvh overflow-hidden bg-bg text-text-primary print:block print:h-auto print:overflow-visible">
       <SkipLink />
 
       <Sidebar />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col print:block print:h-auto print:overflow-visible">
         <Topbar />
         <main
           id="main"
           ref={mainRef}
           tabIndex={-1}
-          className="relative min-h-0 flex-1 overflow-y-auto outline-none"
+          className="relative min-h-0 flex-1 overflow-y-auto outline-none print:block print:h-auto print:overflow-visible"
         >
           <ErrorBoundary variant="inline" resetKey={pathname}>
             <Suspense fallback={<PageLoading />}>
