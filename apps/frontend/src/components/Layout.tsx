@@ -23,7 +23,7 @@ export default function Layout() {
       {!focusMode && <Sidebar />}
 
       <div className="flex min-w-0 flex-1 flex-col print:block print:h-auto print:overflow-visible">
-        <Topbar showLogo={focusMode} />
+        <Topbar focusMode={focusMode} />
         <main
           id="main"
           ref={mainRef}

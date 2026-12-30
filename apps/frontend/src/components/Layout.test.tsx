@@ -66,4 +66,18 @@ describe('Layout', () => {
 
     expect(screen.queryByRole('navigation', { name: 'Mobil naviqasiya' })).not.toBeInTheDocument()
   })
+
+  it('shows a back link to dashboard in the topbar during the interview focus mode', () => {
+    renderAt('/interview')
+
+    const header = screen.getByRole('banner')
+    expect(within(header).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/dashboard')
+  })
+
+  it('does not show the focus-mode back link in the topbar on regular pages', () => {
+    renderAt('/dashboard')
+
+    const header = screen.getByRole('banner')
+    expect(within(header).queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument()
+  })
 })
