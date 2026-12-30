@@ -12,8 +12,8 @@ const WHATSAPP_NUMBER = '994554630820'
 const WHATSAPP_DISPLAY = '+994 55 463 08 20'
 
 const PRICES: Record<BillingInterval, { amount: string; suffix: string; label: string }> = {
-  monthly: { amount: '$9', suffix: '/ay', label: 'Pro (Aylıq - $9/ay)' },
-  yearly: { amount: '$79', suffix: '/il', label: 'Pro (İllik - $79/il)' },
+  monthly: { amount: '$2.99', suffix: '/ay', label: 'Pro (Aylıq - $2.99/ay)' },
+  yearly: { amount: '$25.99', suffix: '/il', label: 'Pro (İllik - $25.99/il)' },
 }
 
 const PRO_FEATURES = [
