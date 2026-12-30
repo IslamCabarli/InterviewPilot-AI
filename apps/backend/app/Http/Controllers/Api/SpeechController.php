@@ -40,7 +40,7 @@ class SpeechController extends Controller
             'audio' => [
                 'required',
                 'file',
-                'mimetypes:audio/webm,video/webm,audio/ogg,application/ogg,audio/wav,audio/x-wav,audio/mpeg,audio/mp4,video/mp4',
+                'mimetypes:audio/webm,video/webm,video/x-matroska,audio/x-matroska,audio/ogg,application/ogg,audio/opus,audio/wav,audio/x-wav,audio/mpeg,audio/mp4,video/mp4,audio/x-m4a,audio/aac,application/octet-stream',
                 'max:20480', // max 20MB
             ],
         ]);

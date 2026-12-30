@@ -38,6 +38,7 @@ class GeminiProvider implements AiProviderInterface
         $payload = $this->buildPayload($systemPrompt, $messages, json: $json);
 
         $response = Http::timeout($this->timeout)
+            ->retry(2, 800, fn (\Throwable $e, $request) => true, throw: false)
             ->withHeaders(['x-goog-api-key' => $this->apiKey])
             ->post("{$this->baseUrl}/models/{$this->model}:generateContent", $payload);
 
@@ -52,13 +53,23 @@ class GeminiProvider implements AiProviderInterface
     {
         $payload = $this->buildPayload($systemPrompt, $messages, json: false);
 
-        $response = Http::timeout($this->timeout)
-            ->withHeaders(['x-goog-api-key' => $this->apiKey])
-            ->withOptions(['stream' => true])
-            ->post("{$this->baseUrl}/models/{$this->model}:streamGenerateContent?alt=sse", $payload);
+        $response = null;
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $response = Http::timeout($this->timeout)
+                ->withHeaders(['x-goog-api-key' => $this->apiKey])
+                ->withOptions(['stream' => true])
+                ->post("{$this->baseUrl}/models/{$this->model}:streamGenerateContent?alt=sse", $payload);
 
-        if ($response->failed()) {
-            throw new RuntimeException('Gemini API error ('.$response->status().'): '.$response->body());
+            if (! in_array($response->status(), [429, 503], true)) {
+                break;
+            }
+            usleep(800_000 * ($attempt + 1));
+        }
+
+        if (! $response || $response->failed()) {
+            $status = $response?->status() ?? 0;
+            $body = $response?->body() ?? '';
+            throw new RuntimeException("Gemini API error ({$status}): {$body}");
         }
 
         $body = $response->toPsrResponse()->getBody();
