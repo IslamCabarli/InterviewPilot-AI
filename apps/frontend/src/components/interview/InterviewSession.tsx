@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Send, Volume2, VolumeX } from 'lucide-react'
+import { Code2, Radio, Send, Volume2, VolumeX } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { completeInterview, resumeInterview, submitAnswer } from '../../api/interview'
 import { transcribeAudio } from '../../api/speech'
@@ -50,6 +50,17 @@ function extractCompleteSentences(buffer: string): { sentences: string[]; remain
   return { sentences, remainder: rest }
 }
 
+const CODE_LANGUAGES = [
+  { value: 'javascript', label: 'JavaScript' },
+  { value: 'typescript', label: 'TypeScript' },
+  { value: 'php', label: 'PHP' },
+  { value: 'python', label: 'Python' },
+  { value: 'sql', label: 'SQL' },
+  { value: 'go', label: 'Go' },
+  { value: 'java', label: 'Java' },
+  { value: 'bash', label: 'Bash' },
+] as const
+
 export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -57,6 +68,9 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   const [messages, setMessages] = useState<ChatMessage[]>(seed.messages)
   const [currentQuestionId, setCurrentQuestionId] = useState<number | null>(seed.currentQuestionId)
   const [input, setInput] = useState('')
+  const [composerMode, setComposerMode] = useState<'text' | 'code'>('text')
+  const [codeLang, setCodeLang] = useState<string>('javascript')
+  const [codeValue, setCodeValue] = useState('')
   const [streamingText, setStreamingText] = useState('')
   const [isTranscribing, setIsTranscribing] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -69,16 +83,24 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   canUseVoiceRef.current = canUseVoice
 
   const { isRecording, stream, startRecording, stopRecording } = useAudioRecorder()
+  const autoListenRef = useRef<() => void>(() => {})
+
   const {
     enabled: voiceEnabled,
     speed: voiceSpeed,
+    handsFree,
     isSpeaking,
     speak,
     enqueue: enqueueSpeech,
     stop: stopSpeaking,
     toggle: toggleVoice,
     cycleSpeed: cycleVoiceSpeed,
-  } = useSpeech()
+    toggleHandsFree,
+  } = useSpeech({
+    onIdle: () => {
+      autoListenRef.current()
+    },
+  })
 
   const applyAiQuestion = (question: { id: number; content: string }) => {
     setCurrentQuestionId(question.id)
@@ -207,22 +229,35 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
         : 'idle'
 
   const answeredCount = messages.filter((message) => message.role === 'user').length
+  const hasPayload = composerMode === 'code' ? codeValue.trim().length > 0 : input.trim().length > 0
   const canSend =
-    input.trim().length > 0 &&
+    hasPayload &&
     currentQuestionId !== null &&
     !isThinking &&
     !isRecording &&
     !isTranscribing
 
-  const handleSend = () => {
-    const content = input.trim()
-    if (!content || currentQuestionId === null || !canSend) return
+  const sendContent = (rawContent: string) => {
+    const content = rawContent.trim()
+    if (!content || currentQuestionId === null) return
 
     streamSpeechRef.current = { buffer: '', streamedAny: false }
     stopSpeaking()
     setMessages((prev) => [...prev, { role: 'user', content }])
     setInput('')
+    setCodeValue('')
     answerMutation.mutate({ questionId: currentQuestionId, content })
+  }
+
+  const handleSend = () => {
+    if (!canSend) return
+    if (composerMode === 'code') {
+      const fenced = `\`\`\`${codeLang}\n${codeValue.trimEnd()}\n\`\`\``
+      const note = input.trim()
+      sendContent(note ? `${note}\n\n${fenced}` : fenced)
+      return
+    }
+    sendContent(input)
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -232,23 +267,84 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
     }
   }
 
+  const handleCodeKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Tab') {
+      event.preventDefault()
+      const el = event.currentTarget
+      const start = el.selectionStart
+      const end = el.selectionEnd
+      const next = codeValue.slice(0, start) + '  ' + codeValue.slice(end)
+      setCodeValue(next)
+      requestAnimationFrame(() => {
+        el.selectionStart = el.selectionEnd = start + 2
+      })
+      return
+    }
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault()
+      handleSend()
+    }
+  }
+
+  const finishRecordingAndTranscribe = async (autoSend = false) => {
+    try {
+      const audio = await stopRecording()
+      setIsTranscribing(true)
+      const text = (await transcribeAudio(audio)).trim()
+
+      if (text) {
+        if (autoSend && currentQuestionId !== null) {
+          sendContent(text)
+        } else {
+          setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text))
+        }
+      } else {
+        toast.info('Səs tanınmadı. Yenidən cəhd et.')
+      }
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Səs mətnə çevrilə bilmədi. Cavabı yaza bilərsən.'))
+    } finally {
+      setIsTranscribing(false)
+    }
+  }
+
+  const startHandsFreeRecording = async () => {
+    try {
+      stopSpeaking()
+      await startRecording({
+        silenceMs: 2200,
+        onSilence: () => {
+          void finishRecordingAndTranscribe(true)
+        },
+      })
+    } catch {
+      toast.error('Mikrofona çıxış mümkün olmadı. Brauzer icazəsini yoxla.')
+    }
+  }
+
+  autoListenRef.current = () => {
+    if (
+      canUseVoice &&
+      voiceEnabled &&
+      handsFree &&
+      !isThinking &&
+      !isRecording &&
+      !isTranscribing &&
+      currentQuestionId !== null &&
+      composerMode === 'text'
+    ) {
+      void startHandsFreeRecording()
+    }
+  }
+
   const handleMicClick = async () => {
     if (isRecording) {
-      try {
-        const audio = await stopRecording()
-        setIsTranscribing(true)
-        const text = (await transcribeAudio(audio)).trim()
+      await finishRecordingAndTranscribe(handsFree)
+      return
+    }
 
-        if (text) {
-          setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text))
-        } else {
-          toast.info('Səs tanınmadı. Yenidən cəhd et.')
-        }
-      } catch (error) {
-        toast.error(getApiErrorMessage(error, 'Səs mətnə çevrilə bilmədi. Cavabı yaza bilərsən.'))
-      } finally {
-        setIsTranscribing(false)
-      }
+    if (handsFree) {
+      await startHandsFreeRecording()
       return
     }
 
@@ -275,6 +371,20 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {canUseVoice && voiceEnabled && (
+              <Button
+                variant={handsFree ? 'primary' : 'ghost'}
+                size="sm"
+                className="gap-1 px-2 text-xs"
+                onClick={toggleHandsFree}
+                aria-label="Hands-free səsli rejim"
+                aria-pressed={handsFree}
+                title="Hands-free: AI bitirən kimi mikrofon avtomatik dinləyir və göndərir"
+              >
+                <Radio className="h-3.5 w-3.5" aria-hidden />
+                <span className="hidden sm:inline">Avto</span>
+              </Button>
+            )}
             {canUseVoice && voiceEnabled && (
               <Button
                 variant="ghost"
@@ -343,53 +453,137 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
         </div>
 
         <div className="border-t border-border py-4">
-          <div className="flex items-end gap-2">
-            {canUseVoice && (
-              <MicButton
-                isRecording={isRecording}
-                isProcessing={isTranscribing}
-                onClick={handleMicClick}
-              />
-            )}
-
-            <div className="min-w-0 flex-1">
-              {isRecording ? (
-                <div className="flex h-[58px] items-center gap-4 rounded-md border border-danger/40 bg-surface px-4">
-                  <Waveform stream={stream} />
-                  <span className="shrink-0 font-mono text-xs text-text-secondary">Dinləyir</span>
-                </div>
-              ) : (
-                <Textarea
-                  aria-label="Cavabın"
-                  rows={2}
-                  value={input}
-                  disabled={isTranscribing}
-                  onChange={(event) => setInput(event.target.value)}
-                  onKeyDown={handleKeyDown}
-                  placeholder={
-                    isTranscribing
-                      ? 'Mətnə çevrilir...'
-                      : canUseVoice
-                        ? 'Cavabını yaz və ya mikrofonla danış...'
-                        : 'Cavabını yaz...'
-                  }
-                />
-              )}
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div
+              role="tablist"
+              aria-label="Cavab rejimi"
+              className="inline-flex rounded-md border border-border p-0.5"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={composerMode === 'text'}
+                onClick={() => setComposerMode('text')}
+                className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                  composerMode === 'text'
+                    ? 'bg-accent text-accent-foreground'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                Mətn
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={composerMode === 'code'}
+                onClick={() => setComposerMode('code')}
+                className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                  composerMode === 'code'
+                    ? 'bg-accent text-accent-foreground'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                <Code2 className="h-3.5 w-3.5" aria-hidden />
+                Kod
+              </button>
             </div>
 
-            <Button
-              onClick={handleSend}
-              disabled={!canSend}
-              aria-label="Göndər"
-              className="w-10 px-0 sm:w-auto sm:px-4"
-            >
-              <Send className="h-4 w-4" aria-hidden />
-              <span className="hidden sm:inline">Göndər</span>
-            </Button>
+            {composerMode === 'code' && (
+              <select
+                aria-label="Proqramlaşdırma dili"
+                value={codeLang}
+                onChange={(event) => setCodeLang(event.target.value)}
+                className="rounded-md border border-border bg-surface px-2 py-1 font-mono text-xs text-text-primary"
+              >
+                {CODE_LANGUAGES.map((lang) => (
+                  <option key={lang.value} value={lang.value}>
+                    {lang.label}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
+          {composerMode === 'code' ? (
+            <div className="space-y-2">
+              <textarea
+                aria-label="Kod redaktoru"
+                rows={7}
+                spellCheck={false}
+                value={codeValue}
+                onChange={(event) => setCodeValue(event.target.value)}
+                onKeyDown={handleCodeKeyDown}
+                placeholder="// Kodunuzu bura yazın (Tab = 2 boşluq, Ctrl+Enter = göndər)..."
+                className="w-full resize-y rounded-md border border-border bg-[#0e0f12] p-3 font-mono text-xs leading-relaxed text-[#ececee] placeholder:text-[#656a73] focus:border-accent focus:outline-none"
+              />
+              <div className="flex items-center justify-between gap-2">
+                <input
+                  type="text"
+                  aria-label="Kod üçün qısa qeyd"
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  placeholder="İstəyə bağlı qısa izah..."
+                  className="min-w-0 flex-1 rounded-md border border-border bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none"
+                />
+                <Button onClick={handleSend} disabled={!canSend} aria-label="Kodu göndər">
+                  <Send className="h-4 w-4" aria-hidden />
+                  <span>Kodu göndər</span>
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-end gap-2">
+              {canUseVoice && (
+                <MicButton
+                  isRecording={isRecording}
+                  isProcessing={isTranscribing}
+                  onClick={handleMicClick}
+                />
+              )}
+
+              <div className="min-w-0 flex-1">
+                {isRecording ? (
+                  <div className="flex h-[58px] items-center gap-4 rounded-md border border-danger/40 bg-surface px-4">
+                    <Waveform stream={stream} />
+                    <span className="shrink-0 font-mono text-xs text-text-secondary">
+                      {handsFree ? 'Dinləyir (Avto)' : 'Dinləyir'}
+                    </span>
+                  </div>
+                ) : (
+                  <Textarea
+                    aria-label="Cavabın"
+                    rows={2}
+                    value={input}
+                    disabled={isTranscribing}
+                    onChange={(event) => setInput(event.target.value)}
+                    onKeyDown={handleKeyDown}
+                    placeholder={
+                      isTranscribing
+                        ? 'Mətnə çevrilir...'
+                        : canUseVoice
+                          ? 'Cavabını yaz və ya mikrofonla danış...'
+                          : 'Cavabını yaz...'
+                    }
+                  />
+                )}
+              </div>
+
+              <Button
+                onClick={handleSend}
+                disabled={!canSend}
+                aria-label="Göndər"
+                className="w-10 px-0 sm:w-auto sm:px-4"
+              >
+                <Send className="h-4 w-4" aria-hidden />
+                <span className="hidden sm:inline">Göndər</span>
+              </Button>
+            </div>
+          )}
+
           <p className="mt-2 hidden text-xs text-text-secondary sm:block">
-            Enter göndərir · Shift+Enter yeni sətir
+            {composerMode === 'code'
+              ? 'Tab boşluq artırır · Ctrl+Enter kodu göndərir'
+              : 'Enter göndərir · Shift+Enter yeni sətir'}
           </p>
         </div>
 

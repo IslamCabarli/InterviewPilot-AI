@@ -7,8 +7,36 @@ interface ChatBubbleProps {
   streaming?: boolean
 }
 
+interface MessagePart {
+  type: 'text' | 'code'
+  content: string
+  lang?: string
+}
+
+function parseMessageParts(content: string): MessagePart[] {
+  const parts: MessagePart[] = []
+  const regex = /```([a-zA-Z0-9_+-]*)\n([\s\S]*?)```/g
+  let lastIndex = 0
+  let match: RegExpExecArray | null
+
+  while ((match = regex.exec(content)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push({ type: 'text', content: content.slice(lastIndex, match.index) })
+    }
+    parts.push({ type: 'code', lang: match[1] || 'code', content: match[2].replace(/\n$/, '') })
+    lastIndex = match.index + match[0].length
+  }
+
+  if (lastIndex < content.length) {
+    parts.push({ type: 'text', content: content.slice(lastIndex) })
+  }
+
+  return parts.length > 0 ? parts : [{ type: 'text', content }]
+}
+
 export default function ChatBubble({ role, content, streaming = false }: ChatBubbleProps) {
   const isAi = role === 'ai'
+  const parts = parseMessageParts(content)
 
   return (
     <motion.div
@@ -33,15 +61,33 @@ export default function ChatBubble({ role, content, streaming = false }: ChatBub
         >
           {isAi ? 'İnterviewer' : 'Sən'}
         </p>
-        <p className="whitespace-pre-wrap">
-          {content}
-          {streaming && (
-            <span
-              aria-hidden
-              className="ml-0.5 inline-block h-4 w-0.5 translate-y-0.5 animate-pulse bg-accent motion-reduce:animate-none"
-            />
+        <div className="space-y-2">
+          {parts.map((part, index) =>
+            part.type === 'code' ? (
+              <div
+                key={index}
+                className="overflow-x-auto rounded-md border border-border/60 bg-[#0e0f12] text-[#ececee]"
+              >
+                <div className="border-b border-white/10 px-3 py-1 font-mono text-[10px] uppercase tracking-wider text-[#9a9ea6]">
+                  {part.lang}
+                </div>
+                <pre className="p-3 font-mono text-xs leading-relaxed">
+                  <code>{part.content}</code>
+                </pre>
+              </div>
+            ) : (
+              <p key={index} className="whitespace-pre-wrap">
+                {part.content}
+                {streaming && index === parts.length - 1 && (
+                  <span
+                    aria-hidden
+                    className="ml-0.5 inline-block h-4 w-0.5 translate-y-0.5 animate-pulse bg-accent motion-reduce:animate-none"
+                  />
+                )}
+              </p>
+            ),
           )}
-        </p>
+        </div>
       </div>
     </motion.div>
   )

@@ -26,7 +26,7 @@ class GeminiProvider implements AiProviderInterface
         $this->baseUrl = rtrim((string) config('services.gemini.base_url', 'https://generativelanguage.googleapis.com/v1beta'), '/');
         $this->timeout = (int) config('services.gemini.timeout', 60);
         $this->maxTokens = (int) config('services.gemini.max_tokens', 1024);
-        $this->maxTokensJson = (int) config('services.gemini.max_tokens_json', 2048);
+        $this->maxTokensJson = (int) config('services.gemini.max_tokens_json', 4096);
 
         if ($this->apiKey === '') {
             throw new RuntimeException('GEMINI_API_KEY is not configured.');

@@ -4,7 +4,7 @@ import { motion } from 'framer-motion'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { getCvStatus } from '../../api/cv'
-import { startInterview } from '../../api/interview'
+import { startInterview, type InterviewLanguage } from '../../api/interview'
 import { cn } from '../../lib/cn'
 import { getApiErrorCode, getApiErrorMessage } from '../../lib/errors'
 import PageTransition from '../PageTransition'
@@ -15,6 +15,16 @@ import { seedFromStart } from './seed'
 import type { SessionSeed } from './types'
 import { billingKeys, useBillingStatus } from '../../billing/queries'
 import { buttonStyles } from '../ui/buttonStyles'
+
+const LANGUAGES: { value: InterviewLanguage; label: string }[] = [
+  { value: 'az', label: 'Azərbaycan' },
+  { value: 'en', label: 'English' },
+  { value: 'ru', label: 'Русский' },
+]
+
+function getLanguageLabel(lang: InterviewLanguage): string {
+  return LANGUAGES.find((l) => l.value === lang)?.label ?? lang
+}
 
 const STEPS = [
   {
@@ -40,6 +50,7 @@ interface StartInput {
   type: string
   difficulty: string
   useCv: boolean
+  language: InterviewLanguage
 }
 
 function LevelDots({ level }: { level: number }) {
@@ -69,6 +80,7 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
   const [step, setStep] = useState(0)
   const [type, setType] = useState<string | null>(null)
   const [difficulty, setDifficulty] = useState<string | null>(null)
+  const [language, setLanguage] = useState<InterviewLanguage>('en')
   const [cvChoice, setCvChoice] = useState<boolean | null>(null)
 
   const { data: cvStatus } = useQuery({ queryKey: ['cv-status'], queryFn: getCvStatus })
@@ -78,7 +90,8 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
   const canUseCv = billing?.limits.cv ?? false
   const useCv = canUseCv && hasCv && (cvChoice ?? true)
   const startMutation = useMutation({
-    mutationFn: ({ type, difficulty, useCv }: StartInput) => startInterview(type, difficulty, useCv),
+    mutationFn: ({ type, difficulty, useCv, language }: StartInput) =>
+      startInterview(type, difficulty, useCv, language),
     onSuccess: (data) => {
       queryClient.removeQueries({ queryKey: ['active-interview'] })
       queryClient.invalidateQueries({ queryKey: billingKeys.status })
@@ -92,7 +105,7 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
 
   const handleStart = () => {
     if (!type || !difficulty) return
-    startMutation.mutate({ type, difficulty, useCv })
+    startMutation.mutate({ type, difficulty, useCv, language })
   }
 
   return (
@@ -168,8 +181,37 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
                 <dl>
                   <SummaryRow label="Növ" value={type ? getTypeLabel(type) : '—'} />
                   <SummaryRow label="Çətinlik" value={difficulty ? getDifficultyLabel(difficulty) : '—'} />
+                  {pending && <SummaryRow label="Dil" value={getLanguageLabel(language)} />}
                   {pending && useCv && <SummaryRow label="CV" value="Suallar CV-yə uyğunlaşdırılır" />}
                 </dl>
+
+                {!pending && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                    <span className="text-sm text-text-secondary">Müsahibə dili</span>
+                    <div
+                      role="group"
+                      aria-label="Müsahibə dili"
+                      className="inline-flex rounded-md border border-border p-0.5"
+                    >
+                      {LANGUAGES.map((item) => (
+                        <button
+                          key={item.value}
+                          type="button"
+                          aria-pressed={language === item.value}
+                          onClick={() => setLanguage(item.value)}
+                          className={cn(
+                            'rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                            language === item.value
+                              ? 'bg-accent text-accent-foreground'
+                              : 'text-text-secondary hover:text-text-primary',
+                          )}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {!pending &&
                   (!canUseCv ? (

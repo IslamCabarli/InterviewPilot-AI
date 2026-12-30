@@ -79,7 +79,7 @@ describe('InterviewSetup', () => {
         expect.objectContaining({ interviewId: 9, currentQuestionId: 1, speakInitial: true }),
       ),
     )
-    expect(startInterview).toHaveBeenCalledWith('backend', 'medium', false)
+    expect(startInterview).toHaveBeenCalledWith('backend', 'medium', false, 'en')
   })
 
   it('uses the CV by default when one is uploaded', async () => {
@@ -93,7 +93,7 @@ describe('InterviewSetup', () => {
 
     await user.click(screen.getByRole('button', { name: 'Müsahibəyə başla' }))
 
-    await waitFor(() => expect(startInterview).toHaveBeenCalledWith('backend', 'medium', true))
+    await waitFor(() => expect(startInterview).toHaveBeenCalledWith('backend', 'medium', true, 'en'))
   })
 
   it('shows an error when the interview cannot be started', async () => {

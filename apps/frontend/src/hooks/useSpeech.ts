@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { synthesizeSpeech } from '../api/speech'
 import { useVoicePreference } from '../lib/voicePreference'
 
-export function useSpeech() {
+export function useSpeech(options?: { onIdle?: () => void }) {
   const enabled = useVoicePreference((state) => state.enabled)
   const speed = useVoicePreference((state) => state.speed)
+  const handsFree = useVoicePreference((state) => state.handsFree)
   const setEnabled = useVoicePreference((state) => state.setEnabled)
   const cycleSpeed = useVoicePreference((state) => state.cycleSpeed)
+  const toggleHandsFree = useVoicePreference((state) => state.toggleHandsFree)
 
   const [isSpeaking, setIsSpeaking] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
@@ -14,6 +16,8 @@ export function useSpeech() {
   const sessionRef = useRef(0)
   const queueRef = useRef<Promise<string | null>[]>([])
   const drainingRef = useRef(false)
+  const onIdleRef = useRef(options?.onIdle)
+  onIdleRef.current = options?.onIdle
 
   const releaseActiveUrl = useCallback(() => {
     if (activeUrlRef.current) {
@@ -87,6 +91,7 @@ export function useSpeech() {
     async (sessionId: number) => {
       if (drainingRef.current) return
       drainingRef.current = true
+      let playedAny = false
 
       try {
         while (queueRef.current.length > 0 && sessionId === sessionRef.current) {
@@ -100,12 +105,16 @@ export function useSpeech() {
           }
 
           if (!url) continue
+          playedAny = true
           await playUrl(url, sessionId)
         }
       } finally {
         if (sessionId === sessionRef.current) {
           drainingRef.current = false
           setIsSpeaking(false)
+          if (playedAny) {
+            onIdleRef.current?.()
+          }
         }
       }
     },
@@ -167,5 +176,16 @@ export function useSpeech() {
     return () => teardown()
   }, [teardown])
 
-  return { enabled, speed, isSpeaking, speak, enqueue, stop, toggle, cycleSpeed }
+  return {
+    enabled,
+    speed,
+    handsFree,
+    isSpeaking,
+    speak,
+    enqueue,
+    stop,
+    toggle,
+    cycleSpeed,
+    toggleHandsFree,
+  }
 }

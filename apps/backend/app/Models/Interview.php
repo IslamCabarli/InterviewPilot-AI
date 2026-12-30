@@ -16,6 +16,7 @@ class Interview extends Model
         'user_id',
         'type',
         'difficulty',
+        'language',
         'use_cv',
         'status',
         'overall_score',

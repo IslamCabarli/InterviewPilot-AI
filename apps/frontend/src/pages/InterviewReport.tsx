@@ -1,12 +1,22 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Target, type LucideIcon } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Download,
+  Lightbulb,
+  MessageSquareText,
+  Target,
+  type LucideIcon,
+} from 'lucide-react'
 import { Link, useParams } from 'react-router'
-import { getInterviewReport } from '../api/interview'
+import { getInterviewReport, type QuestionFeedbackItem } from '../api/interview'
 import ScoreBar from '../components/ScoreBar'
 import PageTransition from '../components/PageTransition'
 import { getDifficultyLabel, getTypeLabel } from '../components/interview/options'
 import ScoreRing, { type ScoreTone } from '../components/interview/ScoreRing'
-import { Badge, Card, Eyebrow, Skeleton } from '../components/ui'
+import { Badge, Button, Card, Eyebrow, Skeleton } from '../components/ui'
 import { buttonStyles } from '../components/ui/buttonStyles'
 import { cn } from '../lib/cn'
 
@@ -20,6 +30,12 @@ const scoreLabels: Record<string, { label: string; max: number }> = {
   best_practices: { label: 'Best practices', max: 20 },
 }
 
+const languageLabels: Record<string, string> = {
+  az: 'Azərbaycan',
+  en: 'English',
+  ru: 'Русский',
+}
+
 function getVerdict(score: number): { label: string; tone: ScoreTone } {
   if (score >= 85) return { label: 'Əla nəticə', tone: 'positive' }
   if (score >= 70) return { label: 'Yaxşı nəticə', tone: 'positive' }
@@ -27,14 +43,78 @@ function getVerdict(score: number): { label: string; tone: ScoreTone } {
   return { label: 'İnkişaf etməlisən', tone: 'danger' }
 }
 
+function QuestionFeedbackSection({ items }: { items: QuestionFeedbackItem[] }) {
+  if (items.length === 0) return null
+
+  return (
+    <section className="space-y-4">
+      <div className="flex items-center gap-2">
+        <MessageSquareText className="h-4 w-4 text-accent" aria-hidden />
+        <Eyebrow>Sual-sual detallı təhlil</Eyebrow>
+      </div>
+
+      <div className="space-y-4">
+        {items.map((item, index) => {
+          const score = typeof item.score === 'number' ? item.score : 0
+          const tone: ScoreTone = score >= 70 ? 'positive' : score >= 50 ? 'accent' : 'danger'
+
+          return (
+            <Card key={item.order ?? index} className="space-y-4 p-6 print:break-inside-avoid">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <span className="font-mono text-xs text-text-secondary">
+                    Sual #{item.order ?? index + 1}
+                  </span>
+                  <h3 className="mt-1 text-sm font-semibold leading-snug text-text-primary">
+                    {item.question}
+                  </h3>
+                </div>
+                <Badge tone={tone}>{score}/100</Badge>
+              </div>
+
+              <div className="rounded-md border border-border bg-surface-muted/60 px-4 py-3">
+                <p className="text-[11px] font-medium uppercase tracking-wide text-text-secondary">
+                  Sənin cavabın
+                </p>
+                <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-text-primary">
+                  {item.answer}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-wide text-text-secondary">
+                  Təhlil
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-text-secondary">{item.feedback}</p>
+              </div>
+
+              {item.ideal_answer && (
+                <div className="rounded-md border border-positive/30 bg-positive/5 px-4 py-3">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-positive">
+                    <Lightbulb className="h-3.5 w-3.5" aria-hidden />
+                    İdeal cavab nümunəsi
+                  </div>
+                  <p className="mt-1.5 text-sm leading-relaxed text-text-primary">
+                    {item.ideal_answer}
+                  </p>
+                </div>
+              )}
+            </Card>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
 function PointList({
-                     title,
-                     icon: Icon,
-                     iconClass,
-                     dotClass,
-                     items,
-                     emptyText,
-                   }: {
+  title,
+  icon: Icon,
+  iconClass,
+  dotClass,
+  items,
+  emptyText,
+}: {
   title: string
   icon: LucideIcon
   iconClass: string
@@ -43,7 +123,7 @@ function PointList({
   emptyText: string
 }) {
   return (
-    <Card>
+    <Card className="print:break-inside-avoid">
       <div className="flex items-center gap-2">
         <Icon className={cn('h-4 w-4', iconClass)} aria-hidden />
         <Eyebrow>{title}</Eyebrow>
@@ -95,18 +175,34 @@ function ReportContent({ data }: { data: ReportData }) {
   const score = interview.overall_score
   const breakdown = interview.score_breakdown
   const verdict = score === null ? null : getVerdict(score)
+  const questionFeedback = report.question_feedback ?? []
 
   return (
     <div className="mt-6 space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-semibold tracking-tight">Müsahibə hesabatı</h1>
-        <div className="mt-3 flex items-center gap-2">
-          <Badge>{getTypeLabel(interview.type)}</Badge>
-          <Badge>{getDifficultyLabel(interview.difficulty)}</Badge>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">Müsahibə hesabatı</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Badge>{getTypeLabel(interview.type)}</Badge>
+            <Badge>{getDifficultyLabel(interview.difficulty)}</Badge>
+            {interview.language && (
+              <Badge>{languageLabels[interview.language] ?? interview.language}</Badge>
+            )}
+          </div>
         </div>
+
+        <Button
+          variant="secondary"
+          size="sm"
+          className="print:hidden"
+          onClick={() => window.print()}
+        >
+          <Download className="h-4 w-4" aria-hidden />
+          PDF yüklə
+        </Button>
       </div>
 
-      <Card className="flex flex-col items-center gap-8 p-8 text-center md:flex-row md:text-left">
+      <Card className="flex flex-col items-center gap-8 p-8 text-center md:flex-row md:text-left print:break-inside-avoid">
         {score !== null && verdict ? (
           <>
             <ScoreRing score={score} tone={verdict.tone} />
@@ -133,7 +229,7 @@ function ReportContent({ data }: { data: ReportData }) {
       </Card>
 
       {breakdown && (
-        <Card className="p-8">
+        <Card className="p-8 print:break-inside-avoid">
           <Eyebrow>Bal bölgüsü</Eyebrow>
           <div className="mt-6 space-y-5">
             {Object.entries(breakdown).map(([key, value], index) => (
@@ -169,7 +265,7 @@ function ReportContent({ data }: { data: ReportData }) {
       </div>
 
       {report.recommended_topics.length > 0 && (
-        <Card className="p-8">
+        <Card className="p-8 print:break-inside-avoid">
           <div className="flex items-center gap-2">
             <BookOpen className="h-4 w-4 text-accent" aria-hidden />
             <Eyebrow>Öyrənməli mövzular</Eyebrow>
@@ -184,7 +280,9 @@ function ReportContent({ data }: { data: ReportData }) {
         </Card>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 pt-2">
+      <QuestionFeedbackSection items={questionFeedback} />
+
+      <div className="flex flex-wrap items-center gap-3 pt-2 print:hidden">
         <Link to="/interview" className={buttonStyles({ size: 'lg' })}>
           Yeni müsahibə başlat
           <ArrowRight className="h-4 w-4" aria-hidden />
@@ -208,10 +306,10 @@ export default function InterviewReport() {
 
   return (
     <PageTransition>
-      <div className="mx-auto max-w-3xl px-6 py-10 sm:px-8">
+      <div className="mx-auto max-w-3xl px-6 py-10 sm:px-8 print:max-w-none print:px-0 print:py-0">
         <Link
           to="/dashboard"
-          className={buttonStyles({ variant: 'ghost', size: 'sm', className: '-ml-3' })}
+          className={buttonStyles({ variant: 'ghost', size: 'sm', className: '-ml-3 print:hidden' })}
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />
           Dashboard

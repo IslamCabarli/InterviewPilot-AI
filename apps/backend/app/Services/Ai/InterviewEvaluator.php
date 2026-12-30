@@ -35,6 +35,7 @@ class InterviewEvaluator
                 'weak_points' => $data['weak_points'] ?? [],
                 'strong_points' => $data['strong_points'] ?? [],
                 'recommended_topics' => $data['recommended_topics'] ?? [],
+                'question_feedback' => is_array($data['question_feedback'] ?? null) ? $data['question_feedback'] : [],
             ]
         );
     }

@@ -16,6 +16,7 @@ class Report extends Model
         'weak_points',
         'strong_points',
         'recommended_topics',
+        'question_feedback',
         'speaking_speed',
         'filler_word_count',
     ];
@@ -24,6 +25,7 @@ class Report extends Model
         'weak_points' => 'array',
         'strong_points' => 'array',
         'recommended_topics' => 'array',
+        'question_feedback' => 'array',
     ];
 
     public function interview(): BelongsTo

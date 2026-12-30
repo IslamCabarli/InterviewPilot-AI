@@ -51,7 +51,7 @@ return [
         'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
         'timeout' => (int) env('GEMINI_TIMEOUT', 60),
         'max_tokens' => (int) env('GEMINI_MAX_TOKENS', 1024),
-        'max_tokens_json' => (int) env('GEMINI_MAX_TOKENS_JSON', 2048),
+        'max_tokens_json' => (int) env('GEMINI_MAX_TOKENS_JSON', 4096),
     ],
 
     'whisper' => [

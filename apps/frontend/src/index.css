@@ -76,3 +76,18 @@
         animation: none;
     }
 }
+
+@media print {
+    aside,
+    nav,
+    header {
+        display: none !important;
+    }
+
+    body {
+        background: #ffffff !important;
+        color: #14151a !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}

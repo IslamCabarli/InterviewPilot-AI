@@ -53,6 +53,7 @@ class InterviewController extends Controller
         $validated = $request->validate([
             'type' => ['required', 'string', 'in:backend,frontend,fullstack,devops,system-design,hr'],
             'difficulty' => ['required', 'string', 'in:easy,medium,hard,senior'],
+            'language' => ['sometimes', 'string', 'in:az,en,ru'],
             'use_cv' => ['boolean'],
         ]);
 
@@ -94,18 +95,20 @@ class InterviewController extends Controller
         ignore_user_abort(true);
 
         $useCv = (bool) ($validated['use_cv'] ?? false);
+        $language = (string) ($validated['language'] ?? 'en');
         $cvText = $useCv ? $user->cv_text : null;
-        $systemPrompt = $this->promptBuilder->build($validated['type'], $validated['difficulty'], $cvText);
+        $systemPrompt = $this->promptBuilder->build($validated['type'], $validated['difficulty'], $cvText, $language);
 
         $aiResponse = $this->aiProvider->chat($systemPrompt, [
             ['role' => 'user', 'content' => 'Start the interview.'],
         ]);
 
-        [$interview, $question] = DB::transaction(function () use ($user, $validated, $useCv, $aiResponse): array {
+        [$interview, $question] = DB::transaction(function () use ($user, $validated, $useCv, $language, $aiResponse): array {
             $interview = Interview::create([
                 'user_id' => $user->id,
                 'type' => $validated['type'],
                 'difficulty' => $validated['difficulty'],
+                'language' => $language,
                 'use_cv' => $useCv,
                 'status' => 'in_progress',
                 'started_at' => now(),
@@ -245,7 +248,7 @@ class InterviewController extends Controller
 
             $nextOrder = ($latest?->order ?? 0) + 1;
             $cvText = $interview->use_cv ? $interview->user->cv_text : null;
-            $systemPrompt = $this->promptBuilder->build($interview->type, $interview->difficulty, $cvText);
+            $systemPrompt = $this->promptBuilder->build($interview->type, $interview->difficulty, $cvText, $interview->language ?? 'en');
             $conversation = $this->conversationBuilder->build($interview);
 
             $fullResponse = '';

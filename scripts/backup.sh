@@ -33,6 +33,9 @@ docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T backend \
 
 chmod 600 "${BACKUP_DIR}/postgres_${TIMESTAMP}.dump" "${BACKUP_DIR}/storage_${TIMESTAMP}.tar.gz"
 
-echo "Backup completed:"
+RETENTION_DAYS="${RETENTION_DAYS:-7}"
+find "$BACKUP_DIR" -maxdepth 1 -type f \( -name 'postgres_*.dump' -o -name 'storage_*.tar.gz' \) -mtime +"$RETENTION_DAYS" -delete
+
+echo "Backup completed (retention: ${RETENTION_DAYS} days):"
 echo "  - ${BACKUP_DIR}/postgres_${TIMESTAMP}.dump"
 echo "  - ${BACKUP_DIR}/storage_${TIMESTAMP}.tar.gz"

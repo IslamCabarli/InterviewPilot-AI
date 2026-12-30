@@ -16,10 +16,13 @@ export interface Question {
   answer: Answer | null
 }
 
+export type InterviewLanguage = 'az' | 'en' | 'ru'
+
 export interface Interview {
   id: number
   type: string
   difficulty: string
+  language?: InterviewLanguage
   status: 'in_progress' | 'completed' | 'cancelled'
   questions: Question[]
 }
@@ -32,6 +35,15 @@ export interface ScoreBreakdown {
   best_practices: number
 }
 
+export interface QuestionFeedbackItem {
+  order: number
+  question: string
+  answer: string
+  score: number
+  feedback: string
+  ideal_answer: string
+}
+
 export interface Report {
   id: number
   interview_id: number
@@ -39,6 +51,7 @@ export interface Report {
   weak_points: string[]
   strong_points: string[]
   recommended_topics: string[]
+  question_feedback?: QuestionFeedbackItem[]
 }
 
 export interface InterviewWithScore extends Interview {
@@ -52,10 +65,16 @@ export interface InterviewWithScore extends Interview {
   } | null
 }
 
-export const startInterview = async (type: string, difficulty: string, useCv = false) => {
+export const startInterview = async (
+  type: string,
+  difficulty: string,
+  useCv = false,
+  language: InterviewLanguage = 'en',
+) => {
   const res = await api.post<{ interview: Interview; question: Question }>('/interviews', {
     type,
     difficulty,
+    language,
     use_cv: useCv,
   })
   return res.data
