@@ -24,6 +24,21 @@ www.{$DOMAIN} {
         reverse_proxy reverb:8080
     }
 
+    # Public dynamic Open Graph PNG cards for shared interview results (indexable, no noindex header)
+    @share_og path /og/share/*
+    handle @share_og {
+        reverse_proxy backend-nginx:8000
+    }
+
+    # Social link preview crawlers on /share/* get server-rendered Open Graph tags directly from Laravel
+    @share_crawler {
+        path /share/*
+        header_regexp crawler User-Agent "(?i)(LinkedInBot|Twitterbot|facebookexternalhit|Facebot|Slackbot|TelegramBot|WhatsApp|Discordbot|Pinterest)"
+    }
+    handle @share_crawler {
+        reverse_proxy backend-nginx:8000
+    }
+
     # Laravel API, Sanctum CSRF, Broadcasting Auth, Filament Admin & Assets, Livewire, Healthcheck
     @backend path /api/* /sanctum/* /broadcasting/* /admin /admin/* /livewire/* /livewire-*/* /css/filament/* /js/filament/* /fonts/filament/* /up
     handle @backend {
@@ -31,7 +46,7 @@ www.{$DOMAIN} {
         reverse_proxy backend-nginx:8000
     }
 
-    # React SPA
+    # React SPA & prerendered SEO pages
     handle {
         reverse_proxy frontend:8080
     }

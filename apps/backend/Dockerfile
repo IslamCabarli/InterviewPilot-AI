@@ -9,15 +9,23 @@ RUN apk add --no-cache \
     bash \
     curl \
     fcgi \
+    freetype \
     icu-libs \
+    libjpeg-turbo \
+    libpng \
     libpq \
     libzip \
+    ttf-dejavu \
     && apk add --no-cache --virtual .build-deps \
     $PHPIZE_DEPS \
+    freetype-dev \
     icu-dev \
+    libjpeg-turbo-dev \
+    libpng-dev \
     libzip-dev \
     postgresql-dev \
-    && docker-php-ext-install -j"$(nproc)" pdo pdo_pgsql zip intl pcntl opcache \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install -j"$(nproc)" pdo pdo_pgsql zip intl pcntl opcache gd \
     && apk del .build-deps
 
 WORKDIR /var/www/html

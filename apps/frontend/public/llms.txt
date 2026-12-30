@@ -1,0 +1,31 @@
+# InterviewPilot AI
+
+> InterviewPilot AI (https://interviewpilotai.tech) is an AI-powered technical mock interview and Live Coding preparation platform for software engineers, supporting real-time voice and text interviews in Azerbaijani (AZ), English (EN), and Russian (RU).
+
+## Core Capabilities
+- **Multilingual Voice & Text Interviews**: Speech-to-text and neural text-to-speech interviews in Azerbaijani, English, and Russian.
+- **Hands-on Live Coding**: Practical coding challenges and algorithmic/code-quality evaluation in Backend, Frontend, and Fullstack sessions.
+- **CV-Tailored Questions**: Parses uploaded PDF resumes to ask contextual questions about real work history, tech stack, and projects.
+- **6 Engineering Tracks (Easy to Senior)**: Backend, Frontend, Fullstack, DevOps, System Design, and HR / Behavioral (STAR method).
+- **Detailed Rubric & Shareable Certificates**: 100-point rubric across 5 dimensions (Technical Knowledge, Problem Solving, Communication, Best Practices, Confidence), question-by-question model answers, PDF export, and shareable LinkedIn verification cards (`/share/{token}`).
+
+## Key Public Pages
+- [Home (Azərbaycanca)](https://interviewpilotai.tech/): Main Azerbaijani landing page.
+- [Home (English)](https://interviewpilotai.tech/en): English landing page for global engineers.
+- [Home (Русский)](https://interviewpilotai.tech/ru): Russian landing page.
+- [Pricing (Free & Pro Plans)](https://interviewpilotai.tech/pricing): Free tier (2 interviews/month) and Pro tier ($2.99/month or $25.99/year for 20 interviews/month, voice mode, CV tailoring, full reports).
+
+## Role-Specific Mock Interview Simulators
+- [Backend Developer Mock Interview](https://interviewpilotai.tech/interviews/backend): PHP/Laravel, Node.js, SQL indexing, Redis, REST APIs, concurrency, and Live Coding.
+- [Frontend & React Mock Interview](https://interviewpilotai.tech/interviews/frontend): React 19, TypeScript, JavaScript Event Loop, state management, Core Web Vitals, accessibility, and Live Coding.
+- [Fullstack Engineer Mock Interview](https://interviewpilotai.tech/interviews/fullstack): End-to-end architecture, database modeling, cookie/CSRF/CORS security, WebSockets, and Live Coding.
+- [DevOps & Cloud Mock Interview](https://interviewpilotai.tech/interviews/devops): Docker, Kubernetes, Linux diagnostics, CI/CD pipelines, and SRE incident scenarios.
+- [System Design Mock Interview](https://interviewpilotai.tech/interviews/system-design): High-traffic architecture, caching, sharding, message queues, rate limiting, and CAP trade-offs.
+- [HR & Behavioral Mock Interview](https://interviewpilotai.tech/interviews/hr): STAR method stories, conflict resolution, technical leadership, and ownership.
+
+## Technical Interview Question Bank & Guides
+- [Interview Question Bank Hub](https://interviewpilotai.tech/questions)
+- [Backend, Laravel & SQL Interview Questions](https://interviewpilotai.tech/questions/backend-laravel-sql-musahibe-suallari)
+- [React, TypeScript & Frontend Interview Questions](https://interviewpilotai.tech/questions/react-frontend-typescript-musahibe-suallari)
+- [System Design & High-Scale Architecture Questions](https://interviewpilotai.tech/questions/system-design-arxitektura-musahibe-suallari)
+- [HR & Behavioral (STAR Method) Interview Questions](https://interviewpilotai.tech/questions/hr-behavioral-star-musahibe-suallari)

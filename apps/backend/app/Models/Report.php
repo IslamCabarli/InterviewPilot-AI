@@ -12,6 +12,8 @@ class Report extends Model
 
     protected $fillable = [
         'interview_id',
+        'share_token',
+        'shared_at',
         'summary',
         'weak_points',
         'strong_points',
@@ -22,6 +24,7 @@ class Report extends Model
     ];
 
     protected $casts = [
+        'shared_at' => 'datetime',
         'weak_points' => 'array',
         'strong_points' => 'array',
         'recommended_topics' => 'array',

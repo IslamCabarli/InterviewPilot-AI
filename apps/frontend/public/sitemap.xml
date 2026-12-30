@@ -1,9 +1,117 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://interviewpilotai.tech/</loc>
     <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="az" href="https://interviewpilotai.tech/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://interviewpilotai.tech/en" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://interviewpilotai.tech/ru" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://interviewpilotai.tech/" />
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/en</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="az" href="https://interviewpilotai.tech/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://interviewpilotai.tech/en" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://interviewpilotai.tech/ru" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://interviewpilotai.tech/" />
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/ru</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="az" href="https://interviewpilotai.tech/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://interviewpilotai.tech/en" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://interviewpilotai.tech/ru" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://interviewpilotai.tech/" />
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/interviews/backend</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/interviews/frontend</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/interviews/fullstack</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/interviews/devops</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/interviews/system-design</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/interviews/hr</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/questions</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/questions/backend-laravel-sql-musahibe-suallari</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/questions/react-frontend-typescript-musahibe-suallari</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/questions/system-design-arxitektura-musahibe-suallari</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/questions/hr-behavioral-star-musahibe-suallari</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/pricing</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/privacy</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
+    <loc>https://interviewpilotai.tech/terms</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
   </url>
 </urlset>

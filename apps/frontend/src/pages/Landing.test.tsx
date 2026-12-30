@@ -18,15 +18,31 @@ describe('Landing', () => {
   it('links to login from the header', () => {
     renderWithProviders(<Landing />)
 
-    expect(screen.getByRole('link', { name: 'Daxil ol' })).toHaveAttribute('href', '/login')
+    expect(screen.getAllByRole('link', { name: 'Daxil ol' })[0]).toHaveAttribute('href', '/login')
   })
 
-  it('lists the core features', () => {
+  it('lists the updated core SaaS features including Live Coding and multilingual voice', () => {
     renderWithProviders(<Landing />)
 
-    expect(screen.getByRole('heading', { name: 'Səsli müsahibə' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Lokal AI' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Çoxdilli səsli müsahibə' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Live Coding tapşırıqları' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Ətraflı hesabat' })).toBeInTheDocument()
+  })
+
+  it('links to all 6 role-specific interview SEO tracks', () => {
+    renderWithProviders(<Landing />)
+
+    expect(
+      screen.getByRole('link', { name: 'Backend Developer Müsahibəsi' }),
+    ).toHaveAttribute('href', '/interviews/backend')
+    expect(
+      screen.getByRole('link', { name: 'Frontend & React Müsahibəsi' }),
+    ).toHaveAttribute('href', '/interviews/frontend')
+  })
+
+  it('renders English and Russian localized variants', () => {
+    renderWithProviders(<Landing locale="en" />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/real-time AI interviewer/i)
   })
 
   it('renders the FAQ section for search and user guidance', () => {

@@ -1,17 +1,28 @@
-import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
+  ExternalLink,
   Lightbulb,
+  Link2Off,
   MessageSquareText,
+  Share2,
   Target,
   type LucideIcon,
 } from 'lucide-react'
 import { Link, useParams } from 'react-router'
-import { getInterviewReport, type QuestionFeedbackItem } from '../api/interview'
+import {
+  disableReportShare,
+  enableReportShare,
+  getInterviewReport,
+  type QuestionFeedbackItem,
+} from '../api/interview'
 import ScoreBar from '../components/ScoreBar'
 import PageTransition from '../components/PageTransition'
 import { getDifficultyLabel, getTypeLabel } from '../components/interview/options'
@@ -19,6 +30,8 @@ import ScoreRing, { type ScoreTone } from '../components/interview/ScoreRing'
 import { Badge, Button, Card, Eyebrow, Skeleton } from '../components/ui'
 import { buttonStyles } from '../components/ui/buttonStyles'
 import { cn } from '../lib/cn'
+import { getSiteUrl } from '../lib/seo'
+import { toast } from '../lib/toast'
 
 type ReportData = Awaited<ReturnType<typeof getInterviewReport>>
 
@@ -41,6 +54,157 @@ function getVerdict(score: number): { label: string; tone: ScoreTone } {
   if (score >= 70) return { label: 'Yaxşı nəticə', tone: 'positive' }
   if (score >= 50) return { label: 'Orta nəticə', tone: 'accent' }
   return { label: 'İnkişaf etməlisən', tone: 'danger' }
+}
+
+function ShareReportCard({
+  interviewId,
+  initialToken,
+  score,
+  typeLabel,
+}: {
+  interviewId: number
+  initialToken?: string | null
+  score: number | null
+  typeLabel: string
+}) {
+  const queryClient = useQueryClient()
+  const [token, setToken] = useState<string | null>(initialToken ?? null)
+  const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  const shareUrl = token ? `${getSiteUrl()}/share/${token}` : null
+  const linkedInUrl = shareUrl
+    ? `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}`
+    : null
+  const xShareText =
+    score !== null
+      ? `InterviewPilot AI ilə ${typeLabel} texniki müsahibəsində ${score}/100 bal topladım!`
+      : `InterviewPilot AI ilə ${typeLabel} texniki müsahibəsini tamamladım!`
+  const xUrl = shareUrl
+    ? `https://twitter.com/intent/tweet?text=${encodeURIComponent(xShareText)}&url=${encodeURIComponent(shareUrl)}`
+    : null
+
+  const handleEnable = async () => {
+    setBusy(true)
+    try {
+      const res = await enableReportShare(interviewId)
+      setToken(res.share_token)
+      void queryClient.invalidateQueries({ queryKey: ['interview-report', String(interviewId)] })
+      toast.success('Açıq paylaşım linki və LinkedIn kartı yaradıldı!')
+    } catch {
+      toast.error('Paylaşım linki yaradıla bilmədi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleDisable = async () => {
+    setBusy(true)
+    try {
+      await disableReportShare(interviewId)
+      setToken(null)
+      void queryClient.invalidateQueries({ queryKey: ['interview-report', String(interviewId)] })
+      toast.success('Açıq paylaşım linki deaktiv edildi.')
+    } catch {
+      toast.error('Paylaşımı dayandırmaq mümkün olmadı.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleCopy = async () => {
+    if (!shareUrl) return
+    try {
+      await navigator.clipboard.writeText(shareUrl)
+      setCopied(true)
+      toast.success('Link kopyalandı!')
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      toast.error('Linki kopyalamaq mümkün olmadı.')
+    }
+  }
+
+  return (
+    <Card className="p-6 print:hidden">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-xl">
+          <div className="flex items-center gap-2">
+            <Share2 className="h-4 w-4 text-accent" aria-hidden />
+            <Eyebrow>LinkedIn & Sertifikat Paylaşımı</Eyebrow>
+          </div>
+          <p className="mt-2 text-sm leading-relaxed text-text-secondary">
+            {shareUrl
+              ? 'Açıq sertifikat linkin aktivdir. LinkedIn-də paylaşdıqda balın və kateqoriya qrafikin olan rəsmi kart avtomatik göstərilir (cavabların və CV-n məxfi qalır).'
+              : 'Nəticəni LinkedIn və ya CV-ndə paylaşmaq üçün dinamik nəticə kartı olan açıq sertifikat linki yarat (şəxsi cavab mətnlərin gizli saxlanılır).'}
+          </p>
+        </div>
+
+        {!shareUrl && (
+          <Button size="sm" onClick={handleEnable} disabled={busy}>
+            <Share2 className="h-4 w-4" aria-hidden />
+            {busy ? 'Yaradılır...' : 'Paylaşım linki yarat'}
+          </Button>
+        )}
+      </div>
+
+      {shareUrl && (
+        <div className="mt-4 space-y-3 border-t border-border pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              readOnly
+              aria-label="Paylaşım linki"
+              value={shareUrl}
+              className="min-w-0 flex-1 rounded-md border border-border bg-surface-muted px-3 py-1.5 font-mono text-xs text-text-primary"
+            />
+            <Button variant="secondary" size="sm" onClick={handleCopy}>
+              {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+              {copied ? 'Kopyalandı' : 'Kopyala'}
+            </Button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {linkedInUrl && (
+                <a
+                  href={linkedInUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonStyles({ size: 'sm' })}
+                >
+                  LinkedIn-də paylaş
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                </a>
+              )}
+              {xUrl && (
+                <a
+                  href={xUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={buttonStyles({ variant: 'secondary', size: 'sm' })}
+                >
+                  X-də paylaş
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                </a>
+              )}
+              <Link
+                to={`/share/${token}`}
+                target="_blank"
+                className={buttonStyles({ variant: 'ghost', size: 'sm' })}
+              >
+                Sertifikata bax
+              </Link>
+            </div>
+
+            <Button variant="ghost" size="sm" onClick={handleDisable} disabled={busy}>
+              <Link2Off className="h-4 w-4" aria-hidden />
+              Paylaşımı dayandır
+            </Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  )
 }
 
 function QuestionFeedbackSection({ items }: { items: QuestionFeedbackItem[] }) {
@@ -176,6 +340,7 @@ function ReportContent({ data }: { data: ReportData }) {
   const breakdown = interview.score_breakdown
   const verdict = score === null ? null : getVerdict(score)
   const questionFeedback = report.question_feedback ?? []
+  const typeLabel = getTypeLabel(interview.type)
 
   return (
     <div className="mt-6 space-y-6">
@@ -183,7 +348,7 @@ function ReportContent({ data }: { data: ReportData }) {
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight">Müsahibə hesabatı</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Badge>{getTypeLabel(interview.type)}</Badge>
+            <Badge>{typeLabel}</Badge>
             <Badge>{getDifficultyLabel(interview.difficulty)}</Badge>
             {interview.language && (
               <Badge>{languageLabels[interview.language] ?? interview.language}</Badge>
@@ -227,6 +392,13 @@ function ReportContent({ data }: { data: ReportData }) {
           </div>
         )}
       </Card>
+
+      <ShareReportCard
+        interviewId={interview.id}
+        initialToken={report.share_token}
+        score={score}
+        typeLabel={typeLabel}
+      />
 
       {breakdown && (
         <Card className="p-8 print:break-inside-avoid">

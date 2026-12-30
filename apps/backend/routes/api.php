@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\GamificationController;
 use App\Http\Controllers\Api\InterviewController;
 use App\Http\Controllers\Api\PolarWebhookController;
+use App\Http\Controllers\Api\SharedReportController;
 use App\Http\Controllers\Api\SpeechController;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
@@ -56,6 +57,15 @@ Route::middleware('auth:sanctum')
         Route::post('/{interview}/resume', [InterviewController::class, 'resume'])->middleware('throttle:interview-answer');
         Route::post('/{interview}/complete', [InterviewController::class, 'complete'])->middleware('throttle:interview-complete');
         Route::get('/{interview}/report', [InterviewController::class, 'report']);
+        Route::post('/{interview}/share', [SharedReportController::class, 'enable'])->middleware('throttle:20,1');
+        Route::delete('/{interview}/share', [SharedReportController::class, 'disable'])->middleware('throttle:20,1');
+    });
+
+Route::prefix('public/reports')
+    ->middleware('throttle:60,1')
+    ->group(function () {
+        Route::get('/{token}', [SharedReportController::class, 'show']);
+        Route::get('/{token}/og.png', [SharedReportController::class, 'ogImage']);
     });
 
 /*
