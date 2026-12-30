@@ -118,22 +118,40 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(2)->by($key);
         });
 
-        RateLimiter::for('interview-complete', function (Request $request): array {
+        RateLimiter::for('interview-start', function (Request $request): Limit {
+            if ($request->user()?->hasRole('admin')) {
+                return Limit::none();
+            }
+
+            $userKey = 'user:'.($request->user()?->id ?? $request->ip());
+
+            return Limit::perHour(30)->by($userKey);
+        });
+
+        RateLimiter::for('interview-complete', function (Request $request): array|Limit {
+            if ($request->user()?->hasRole('admin')) {
+                return Limit::none();
+            }
+
             $userKey = 'user:'.($request->user()?->id ?? 'guest');
 
             return [
-                Limit::perMinutes(10, 5)->by($userKey),
-                Limit::perHour(20)->by($request->ip()),
+                Limit::perMinutes(10, 15)->by($userKey),
+                Limit::perHour(30)->by($request->ip()),
             ];
         });
 
-        RateLimiter::for('speech', function (Request $request): array {
+        RateLimiter::for('speech', function (Request $request): array|Limit {
+            if ($request->user()?->hasRole('admin')) {
+                return Limit::none();
+            }
+
             $userKey = 'user:'.($request->user()?->id ?? 'guest');
 
             return [
-                Limit::perMinute(15)->by($userKey),
-                Limit::perDay(300)->by($userKey),
-                Limit::perMinute(30)->by($request->ip()),
+                Limit::perMinute(30)->by($userKey),
+                Limit::perDay(500)->by($userKey),
+                Limit::perMinute(60)->by($request->ip()),
             ];
         });
 
