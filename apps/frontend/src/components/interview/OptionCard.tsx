@@ -25,7 +25,7 @@ export default function OptionCard({
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        'group flex w-full items-start gap-4 rounded-lg border p-4 text-left transition-colors',
+        'group flex w-full items-start gap-3 rounded-lg border p-3.5 text-left transition-colors sm:gap-4 sm:p-4',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
         selected
           ? 'border-accent bg-accent/5'
@@ -35,7 +35,7 @@ export default function OptionCard({
       {Icon && (
         <span
           className={cn(
-            'flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition-colors',
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors sm:h-9 sm:w-9',
             selected
               ? 'border-accent/40 bg-accent/10 text-accent'
               : 'border-border bg-surface-muted text-text-secondary group-hover:text-text-primary',
@@ -50,7 +50,9 @@ export default function OptionCard({
           <span className="font-display text-sm font-semibold tracking-tight">{title}</span>
           {meta}
         </span>
-        <span className="mt-1 block text-sm leading-relaxed text-text-secondary">{description}</span>
+        <span className="mt-0.5 block text-xs leading-relaxed text-text-secondary sm:mt-1 sm:text-sm">
+          {description}
+        </span>
       </span>
 
       <span

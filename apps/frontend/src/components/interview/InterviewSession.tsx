@@ -361,22 +361,22 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
     <PageTransition className="h-full">
       <div className="flex h-full w-full flex-col px-4 sm:px-8 lg:px-12">
 
-        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border py-3">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border py-2.5 sm:flex-nowrap sm:gap-3 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <div className="shrink-0">
               <AvatarOrb state={avatarState} size="sm" />
             </div>
             <div className="min-w-0">
-              <h1 className="truncate font-display text-lg font-semibold tracking-tight">
+              <h1 className="truncate font-display text-base font-semibold tracking-tight sm:text-lg">
                 {getTypeLabel(seed.type)} müsahibəsi
               </h1>
-              <div className="mt-1">
+              <div className="mt-0.5 sm:mt-1">
                 <Badge>{getDifficultyLabel(seed.difficulty)}</Badge>
               </div>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {canUseVoice && voiceEnabled && (
               <Button
                 variant={handsFree ? 'primary' : 'ghost'}
@@ -427,7 +427,14 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
               disabled={isThinking || isRecording}
               loading={completeMutation.isPending}
             >
-              {completeMutation.isPending ? 'Qiymətləndirilir...' : 'Müsahibəni bitir'}
+              {completeMutation.isPending ? (
+                'Qiymətləndirilir...'
+              ) : (
+                <>
+                  <span className="sm:hidden">Bitir</span>
+                  <span className="hidden sm:inline">Müsahibəni bitir</span>
+                </>
+              )}
             </Button>
           </div>
         </header>

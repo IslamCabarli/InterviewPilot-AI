@@ -120,12 +120,12 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
 
   return (
     <PageTransition>
-      <div className="mx-auto max-w-3xl px-6 py-10 sm:px-8">
-        <h1 className="font-display text-2xl font-semibold tracking-tight">Yeni müsahibə</h1>
+      <div className="mx-auto max-w-3xl px-4 py-5 sm:px-8 sm:py-10">
+        <h1 className="font-display text-xl font-semibold tracking-tight sm:text-2xl">Yeni müsahibə</h1>
 
-        <ol aria-label="Addımlar" className="mt-8 grid grid-cols-3 gap-3">
+        <ol aria-label="Addımlar" className="mt-5 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-3">
           {STEPS.map((item, index) => (
-            <li key={item.label} aria-current={index === step ? 'step' : undefined}>
+            <li key={item.label} aria-current={index === step ? 'step' : undefined} className="min-w-0">
               <span
                 className={cn(
                   'block h-0.5 rounded-full transition-colors',
@@ -134,7 +134,7 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
               />
               <span
                 className={cn(
-                  'mt-2 block font-mono text-xs',
+                  'mt-1.5 block truncate font-mono text-[11px] sm:mt-2 sm:text-xs',
                   index === step ? 'text-text-primary' : 'text-text-secondary',
                 )}
               >
@@ -149,15 +149,17 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}
-          className="mt-10"
+          className="mt-6 sm:mt-10"
         >
           <Eyebrow>{`Addım ${step + 1} / ${STEPS.length}`}</Eyebrow>
-          <h2 className="mt-2 font-display text-xl font-semibold tracking-tight">{current.title}</h2>
-          <p className="mt-1 text-sm text-text-secondary">{current.description}</p>
+          <h2 className="mt-1.5 font-display text-lg font-semibold tracking-tight sm:mt-2 sm:text-xl">
+            {current.title}
+          </h2>
+          <p className="mt-1 text-xs text-text-secondary sm:text-sm">{current.description}</p>
 
-          <div className="mt-6">
+          <div className="mt-4 sm:mt-6">
             {step === 0 && (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
                 {interviewTypes.map((item) => (
                   <OptionCard
                     key={item.value}
@@ -172,7 +174,7 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
             )}
 
             {step === 1 && (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
                 {difficulties.map((item) => (
                   <OptionCard
                     key={item.value}
@@ -196,12 +198,12 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
                 </dl>
 
                 {!pending && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                  <div className="flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
                     <span className="text-sm text-text-secondary">Müsahibə dili</span>
                     <div
                       role="group"
                       aria-label="Müsahibə dili"
-                      className="inline-flex rounded-md border border-border p-0.5"
+                      className="grid w-full grid-cols-3 rounded-md border border-border p-0.5 sm:inline-flex sm:w-auto"
                     >
                       {LANGUAGES.map((item) => (
                         <button
@@ -210,7 +212,7 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
                           aria-pressed={language === item.value}
                           onClick={() => setLanguage(item.value)}
                           className={cn(
-                            'rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                            'rounded px-2 py-1.5 text-center text-xs font-medium transition-colors sm:px-2.5 sm:py-1',
                             language === item.value
                               ? 'bg-accent text-accent-foreground'
                               : 'text-text-secondary hover:text-text-primary',
@@ -224,12 +226,12 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
                 )}
 
                 {!pending && canUseVoice && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                  <div className="flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
                     <span className="text-sm text-text-secondary">AI səsi</span>
                     <div
                       role="group"
                       aria-label="AI səsi seçimi"
-                      className="inline-flex rounded-md border border-border p-0.5"
+                      className="grid w-full grid-cols-2 rounded-md border border-border p-0.5 sm:inline-flex sm:w-auto"
                     >
                       {(['female', 'male'] as const).map((gender) => (
                         <button
@@ -238,7 +240,7 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
                           aria-pressed={voiceGender === gender}
                           onClick={() => setVoiceGender(gender)}
                           className={cn(
-                            'rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                            'rounded px-2 py-1.5 text-center text-xs font-medium transition-colors sm:px-2.5 sm:py-1',
                             voiceGender === gender
                               ? 'bg-accent text-accent-foreground'
                               : 'text-text-secondary hover:text-text-primary',
@@ -314,7 +316,7 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
           )}
         </motion.div>
 
-        <div className="mt-10 flex items-center justify-between">
+        <div className="mt-6 flex items-center justify-between gap-3 pb-4 sm:mt-10 sm:pb-0">
           <Button
             variant="ghost"
             onClick={() => setStep((value) => value - 1)}
