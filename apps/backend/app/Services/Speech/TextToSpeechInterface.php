@@ -5,7 +5,7 @@ namespace App\Services\Speech;
 interface TextToSpeechInterface
 {
     /**
-     * Mətni səsə çevirir, ham audio (WAV) məlumatını qaytarır.
+     * Mətni səsə çevirir, ham audio (MP3/WAV) məlumatını qaytarır.
      */
-    public function synthesize(string $text): string;
+    public function synthesize(string $text, string $language = 'en', string $voice = 'female'): string;
 }

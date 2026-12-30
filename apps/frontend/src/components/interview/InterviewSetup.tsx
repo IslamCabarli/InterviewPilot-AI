@@ -14,6 +14,7 @@ import { difficulties, getDifficultyLabel, getTypeLabel, interviewTypes } from '
 import { seedFromStart } from './seed'
 import type { SessionSeed } from './types'
 import { billingKeys, useBillingStatus } from '../../billing/queries'
+import { useVoicePreference, type VoiceGender } from '../../lib/voicePreference'
 import { buttonStyles } from '../ui/buttonStyles'
 
 const LANGUAGES: { value: InterviewLanguage; label: string }[] = [
@@ -21,6 +22,12 @@ const LANGUAGES: { value: InterviewLanguage; label: string }[] = [
   { value: 'en', label: 'English' },
   { value: 'ru', label: 'Русский' },
 ]
+
+const VOICE_NAMES: Record<InterviewLanguage, Record<VoiceGender, string>> = {
+  az: { female: 'Qadın (Banu)', male: 'Kişi (Babək)' },
+  en: { female: 'Qadın (Aria)', male: 'Kişi (Guy)' },
+  ru: { female: 'Qadın (Svetlana)', male: 'Kişi (Dmitry)' },
+}
 
 function getLanguageLabel(lang: InterviewLanguage): string {
   return LANGUAGES.find((l) => l.value === lang)?.label ?? lang
@@ -85,9 +92,12 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
 
   const { data: cvStatus } = useQuery({ queryKey: ['cv-status'], queryFn: getCvStatus })
   const { data: billing } = useBillingStatus()
+  const voiceGender = useVoicePreference((s) => s.voiceGender)
+  const setVoiceGender = useVoicePreference((s) => s.setVoiceGender)
   const hasCv = cvStatus?.hasCv ?? false
   // Free planda CV-yə uyğunlaşma yoxdur; əks halda backend 403 qaytarır
   const canUseCv = billing?.limits.cv ?? false
+  const canUseVoice = billing?.limits.voice ?? false
   const useCv = canUseCv && hasCv && (cvChoice ?? true)
   const startMutation = useMutation({
     mutationFn: ({ type, difficulty, useCv, language }: StartInput) =>
@@ -207,6 +217,34 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
                           )}
                         >
                           {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {!pending && canUseVoice && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                    <span className="text-sm text-text-secondary">AI səsi</span>
+                    <div
+                      role="group"
+                      aria-label="AI səsi seçimi"
+                      className="inline-flex rounded-md border border-border p-0.5"
+                    >
+                      {(['female', 'male'] as const).map((gender) => (
+                        <button
+                          key={gender}
+                          type="button"
+                          aria-pressed={voiceGender === gender}
+                          onClick={() => setVoiceGender(gender)}
+                          className={cn(
+                            'rounded px-2.5 py-1 text-xs font-medium transition-colors',
+                            voiceGender === gender
+                              ? 'bg-accent text-accent-foreground'
+                              : 'text-text-secondary hover:text-text-primary',
+                          )}
+                        >
+                          {VOICE_NAMES[language][gender]}
                         </button>
                       ))}
                     </div>

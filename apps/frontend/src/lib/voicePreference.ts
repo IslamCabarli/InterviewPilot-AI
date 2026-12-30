@@ -3,9 +3,11 @@ import { create } from 'zustand'
 const STORAGE_KEY = 'voice-output'
 const SPEED_STORAGE_KEY = 'voice-speed'
 const HANDSFREE_STORAGE_KEY = 'voice-handsfree'
+const GENDER_STORAGE_KEY = 'voice-gender'
 
 export const VOICE_SPEEDS = [1, 1.15, 1.25] as const
 export type VoiceSpeed = (typeof VOICE_SPEEDS)[number]
+export type VoiceGender = 'female' | 'male'
 
 function readEnabled(): boolean {
   try {
@@ -35,21 +37,34 @@ function readHandsFree(): boolean {
   }
 }
 
+function readVoiceGender(): VoiceGender {
+  try {
+    const raw = localStorage.getItem(GENDER_STORAGE_KEY)
+    if (raw === 'male' || raw === 'female') return raw
+  } catch {
+    /* ignore */
+  }
+  return 'female'
+}
+
 interface VoicePreferenceState {
   enabled: boolean
   speed: VoiceSpeed
   handsFree: boolean
+  voiceGender: VoiceGender
   setEnabled: (enabled: boolean) => void
   setSpeed: (speed: VoiceSpeed) => void
   cycleSpeed: () => void
   setHandsFree: (handsFree: boolean) => void
   toggleHandsFree: () => void
+  setVoiceGender: (voiceGender: VoiceGender) => void
 }
 
 export const useVoicePreference = create<VoicePreferenceState>((set, get) => ({
   enabled: readEnabled(),
   speed: readSpeed(),
   handsFree: readHandsFree(),
+  voiceGender: readVoiceGender(),
   setEnabled: (enabled) => {
     try {
       localStorage.setItem(STORAGE_KEY, enabled ? 'on' : 'off')
@@ -82,5 +97,13 @@ export const useVoicePreference = create<VoicePreferenceState>((set, get) => ({
   },
   toggleHandsFree: () => {
     get().setHandsFree(!get().handsFree)
+  },
+  setVoiceGender: (voiceGender) => {
+    try {
+      localStorage.setItem(GENDER_STORAGE_KEY, voiceGender)
+    } catch {
+      /* ignore */
+    }
+    set({ voiceGender })
   },
 }))

@@ -97,6 +97,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
     cycleSpeed: cycleVoiceSpeed,
     toggleHandsFree,
   } = useSpeech({
+    language: seed.language ?? 'en',
     onIdle: () => {
       autoListenRef.current()
     },

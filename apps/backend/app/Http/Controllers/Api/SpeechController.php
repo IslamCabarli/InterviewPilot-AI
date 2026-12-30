@@ -78,10 +78,18 @@ class SpeechController extends Controller
 
         $validated = $request->validate([
             'text' => ['required', 'string', 'max:2000'],
+            'language' => ['sometimes', 'string', 'in:az,en,ru'],
+            'voice' => ['sometimes', 'string', 'in:female,male'],
         ]);
 
-        $audio = $this->tts->synthesize($validated['text']);
+        $audio = $this->tts->synthesize(
+            $validated['text'],
+            (string) ($validated['language'] ?? 'en'),
+            (string) ($validated['voice'] ?? 'female'),
+        );
 
-        return response($audio, 200)->header('Content-Type', 'audio/wav');
+        $contentType = str_starts_with($audio, 'RIFF') ? 'audio/wav' : 'audio/mpeg';
+
+        return response($audio, 200)->header('Content-Type', $contentType);
     }
 }

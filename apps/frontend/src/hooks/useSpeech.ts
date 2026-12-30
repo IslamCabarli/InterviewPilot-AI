@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { InterviewLanguage } from '../api/interview'
 import { synthesizeSpeech } from '../api/speech'
 import { useVoicePreference } from '../lib/voicePreference'
 
-export function useSpeech(options?: { onIdle?: () => void }) {
+export function useSpeech(options?: { language?: InterviewLanguage; onIdle?: () => void }) {
   const enabled = useVoicePreference((state) => state.enabled)
   const speed = useVoicePreference((state) => state.speed)
   const handsFree = useVoicePreference((state) => state.handsFree)
@@ -16,6 +17,8 @@ export function useSpeech(options?: { onIdle?: () => void }) {
   const sessionRef = useRef(0)
   const queueRef = useRef<Promise<string | null>[]>([])
   const drainingRef = useRef(false)
+  const languageRef = useRef<InterviewLanguage>(options?.language ?? 'en')
+  languageRef.current = options?.language ?? 'en'
   const onIdleRef = useRef(options?.onIdle)
   onIdleRef.current = options?.onIdle
 
@@ -127,7 +130,8 @@ export function useSpeech(options?: { onIdle?: () => void }) {
       if (!useVoicePreference.getState().enabled || !cleaned) return
 
       const sessionId = sessionRef.current
-      const fetchPromise = synthesizeSpeech(cleaned)
+      const voiceGender = useVoicePreference.getState().voiceGender
+      const fetchPromise = synthesizeSpeech(cleaned, languageRef.current, voiceGender)
         .then((url) => {
           if (sessionId !== sessionRef.current) {
             URL.revokeObjectURL(url)

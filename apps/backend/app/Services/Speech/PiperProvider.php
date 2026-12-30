@@ -20,7 +20,7 @@ class PiperProvider implements TextToSpeechInterface
         $this->secret = (string) config('services.speech.secret', '');
     }
 
-    public function synthesize(string $text): string
+    public function synthesize(string $text, string $language = 'en', string $voice = 'female'): string
     {
         $request = Http::timeout($this->timeout);
 
@@ -28,10 +28,14 @@ class PiperProvider implements TextToSpeechInterface
             $request = $request->withHeaders(['X-Internal-Secret' => $this->secret]);
         }
 
-        $response = $request->post("{$this->baseUrl}/synthesize", ['text' => $text]);
+        $response = $request->post("{$this->baseUrl}/synthesize", [
+            'text' => $text,
+            'language' => $language,
+            'voice' => $voice,
+        ]);
 
         if ($response->failed()) {
-            throw new RuntimeException('Piper API error: '.$response->body());
+            throw new RuntimeException('TTS API error: '.$response->body());
         }
 
         return $response->body();

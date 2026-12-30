@@ -13,9 +13,15 @@ export const transcribeAudio = async (audioBlob: Blob): Promise<string> => {
   return res.data.text
 }
 
-export const synthesizeSpeech = async (text: string): Promise<string> => {
+export const synthesizeSpeech = async (
+  text: string,
+  language: 'az' | 'en' | 'ru' = 'en',
+  voice: 'female' | 'male' = 'female',
+): Promise<string> => {
   const res = await api.post('/speech/synthesize', {
     text,
+    language,
+    voice,
   }, {
     responseType: 'blob',
   })
