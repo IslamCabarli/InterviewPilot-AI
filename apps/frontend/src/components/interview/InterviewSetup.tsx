@@ -26,7 +26,7 @@ const LANGUAGES: { value: InterviewLanguage; label: string }[] = [
 const VOICE_NAMES: Record<InterviewLanguage, Record<VoiceGender, string>> = {
   az: { female: 'Qadın (Banu)', male: 'Kişi (Babək)' },
   en: { female: 'Qadın (Aria)', male: 'Kişi (Guy)' },
-  ru: { female: 'Qadın (Svetlana)', male: 'Kişi (Dmitry)' },
+  ru: { female: 'Qadın (Ava)', male: 'Kişi (Andrew)' },
 }
 
 function getLanguageLabel(lang: InterviewLanguage): string {

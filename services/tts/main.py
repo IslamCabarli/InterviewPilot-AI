@@ -32,8 +32,8 @@ EDGE_TTS_RATE = os.getenv("EDGE_TTS_RATE", "+12%")
 EDGE_VOICES: dict[tuple[str, str], str] = {
     ("az", "female"): "az-AZ-BanuNeural",
     ("az", "male"): "az-AZ-BabekNeural",
-    ("ru", "female"): "ru-RU-SvetlanaNeural",
-    ("ru", "male"): "ru-RU-DmitryNeural",
+    ("ru", "female"): "en-US-AvaMultilingualNeural",
+    ("ru", "male"): "en-US-AndrewMultilingualNeural",
     ("en", "female"): "en-US-AriaNeural",
     ("en", "male"): "en-US-GuyNeural",
 }
