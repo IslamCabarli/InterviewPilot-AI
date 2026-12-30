@@ -54,6 +54,15 @@ return [
         'max_tokens_json' => (int) env('GEMINI_MAX_TOKENS_JSON', 4096),
     ],
 
+    'ai_guard' => [
+        'max_concurrent' => (int) env('AI_MAX_CONCURRENT', 5),
+        'queue_wait_seconds' => (int) env('AI_QUEUE_WAIT_SECONDS', 25),
+        'max_retries' => (int) env('AI_MAX_RETRIES', 4),
+        'backoff_base_ms' => (int) env('AI_BACKOFF_BASE_MS', 600),
+        'daily_token_limit_free' => (int) env('AI_DAILY_TOKEN_LIMIT_FREE', 50_000),
+        'daily_token_limit_pro' => (int) env('AI_DAILY_TOKEN_LIMIT_PRO', 250_000),
+    ],
+
     'whisper' => [
         'url' => env('WHISPER_URL', 'http://localhost:8001'),
         'timeout' => (int) env('WHISPER_TIMEOUT', 60),

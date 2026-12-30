@@ -52,8 +52,8 @@ Route::middleware('auth:sanctum')
         Route::post('/', [InterviewController::class, 'start'])->middleware('throttle:interview-start');
         Route::get('/active', [InterviewController::class, 'active']);
         Route::get('/{interview}', [InterviewController::class, 'show']);
-        Route::post('/{interview}/answer', [InterviewController::class, 'answer'])->middleware('throttle:30,10');
-        Route::post('/{interview}/resume', [InterviewController::class, 'resume'])->middleware('throttle:30,10');
+        Route::post('/{interview}/answer', [InterviewController::class, 'answer'])->middleware('throttle:interview-answer');
+        Route::post('/{interview}/resume', [InterviewController::class, 'resume'])->middleware('throttle:interview-answer');
         Route::post('/{interview}/complete', [InterviewController::class, 'complete'])->middleware('throttle:interview-complete');
         Route::get('/{interview}/report', [InterviewController::class, 'report']);
     });

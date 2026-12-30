@@ -20,7 +20,10 @@ class UsersTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('subscriptions'))
+            ->modifyQueryUsing(fn (Builder $query) => $query
+                ->with('subscriptions')
+                ->withSum(['aiUsageLogs as today_tokens' => fn (Builder $q) => $q->where('created_at', '>=', now()->startOfDay())], 'total_tokens')
+                ->withSum('aiUsageLogs as total_tokens', 'total_tokens'))
             ->columns([
                 TextColumn::make('name')
                     ->label('Ad')
@@ -36,6 +39,14 @@ class UsersTable
                 TextColumn::make('pro_expires_at')
                     ->label('Pro bitmə tarixi')
                     ->getStateUsing(fn (User $record): string => $record->activeSubscription()?->current_period_end?->format('d.m.Y') ?? '—'),
+                TextColumn::make('today_tokens')
+                    ->label('Bugünkü token')
+                    ->formatStateUsing(fn ($state): string => number_format((int) ($state ?? 0)))
+                    ->sortable(),
+                TextColumn::make('total_tokens')
+                    ->label('Ümumi token')
+                    ->formatStateUsing(fn ($state): string => number_format((int) ($state ?? 0)))
+                    ->sortable(),
                 TextColumn::make('email_verified_at')
                     ->label('Təsdiqlənib')
                     ->dateTime()

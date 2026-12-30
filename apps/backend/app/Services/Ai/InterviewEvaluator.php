@@ -11,6 +11,7 @@ class InterviewEvaluator
     public function __construct(
         private readonly AiProviderInterface $aiProvider,
         private readonly EvaluationPromptBuilder $promptBuilder,
+        private readonly AiUsageTracker $usageTracker,
     ) {}
 
     public function evaluate(Interview $interview): Report
@@ -20,6 +21,20 @@ class InterviewEvaluator
         $rawResponse = $this->aiProvider->chat($systemPrompt, [
             ['role' => 'user', 'content' => $transcript],
         ], json: true);
+
+        $usage = method_exists($this->aiProvider, 'getLastUsage')
+            ? $this->aiProvider->getLastUsage()
+            : null;
+        if ($interview->user) {
+            $this->usageTracker->record(
+                $interview->user,
+                $interview->id,
+                'evaluate',
+                $usage,
+                $systemPrompt.$transcript,
+                $rawResponse,
+            );
+        }
 
         $data = $this->parseJson($rawResponse);
 

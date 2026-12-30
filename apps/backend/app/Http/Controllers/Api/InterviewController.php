@@ -8,6 +8,7 @@ use App\Models\Answer;
 use App\Models\Interview;
 use App\Models\Question;
 use App\Services\Ai\AiProviderInterface;
+use App\Services\Ai\AiUsageTracker;
 use App\Services\Ai\ConversationBuilder;
 use App\Services\Ai\InterviewEvaluator;
 use App\Services\Ai\InterviewPromptBuilder;
@@ -26,7 +27,7 @@ class InterviewController extends Controller
         private readonly InterviewPromptBuilder $promptBuilder,
         private readonly ConversationBuilder $conversationBuilder,
         private readonly InterviewEvaluator $evaluator,
-
+        private readonly AiUsageTracker $usageTracker,
     ) {}
 
     #[OA\Post(
@@ -74,6 +75,13 @@ class InterviewController extends Controller
             ], 403);
         }
 
+        if ($this->usageTracker->hasExceededDailyLimit($user)) {
+            return response()->json([
+                'message' => 'Gündəlik AI istifadə limitinə çatdınız. Sabah yenidən davam edə bilərsiniz.',
+                'code' => 'daily_token_limit_reached',
+            ], 429);
+        }
+
         $existingActive = $user->interviews()
             ->where('status', 'in_progress')
             ->withCount('questions')
@@ -102,6 +110,9 @@ class InterviewController extends Controller
         $aiResponse = $this->aiProvider->chat($systemPrompt, [
             ['role' => 'user', 'content' => 'Start the interview.'],
         ]);
+        $startUsage = method_exists($this->aiProvider, 'getLastUsage')
+            ? $this->aiProvider->getLastUsage()
+            : null;
 
         [$interview, $question] = DB::transaction(function () use ($user, $validated, $useCv, $language, $aiResponse): array {
             $interview = Interview::create([
@@ -122,6 +133,15 @@ class InterviewController extends Controller
 
             return [$interview, $question];
         });
+
+        $this->usageTracker->record(
+            $user,
+            $interview->id,
+            'start',
+            $startUsage,
+            $systemPrompt,
+            $aiResponse,
+        );
 
         return response()->json([
             'interview' => $interview,
@@ -160,6 +180,13 @@ class InterviewController extends Controller
                 'message' => 'Bu müsahibə artıq tamamlanıb.',
                 'code' => 'interview_not_active',
             ], 422);
+        }
+
+        if ($this->usageTracker->hasExceededDailyLimit($request->user())) {
+            return response()->json([
+                'message' => 'Gündəlik AI istifadə limitinə çatdınız. Sabah yenidən davam edə bilərsiniz.',
+                'code' => 'daily_token_limit_reached',
+            ], 429);
         }
 
         $maxAnswerChars = (int) config('services.interview.max_answer_chars', 10_000);
@@ -209,7 +236,7 @@ class InterviewController extends Controller
             'content' => $validated['content'],
         ]);
 
-        $nextQuestion = $this->generateNextQuestion($interview);
+        $nextQuestion = $this->generateNextQuestion($interview, 'answer');
 
         return response()->json([
             'question' => $nextQuestion,
@@ -227,18 +254,25 @@ class InterviewController extends Controller
             ], 422);
         }
 
-        $nextQuestion = $this->generateNextQuestion($interview);
+        if ($this->usageTracker->hasExceededDailyLimit($request->user())) {
+            return response()->json([
+                'message' => 'Gündəlik AI istifadə limitinə çatdınız. Sabah yenidən davam edə bilərsiniz.',
+                'code' => 'daily_token_limit_reached',
+            ], 429);
+        }
+
+        $nextQuestion = $this->generateNextQuestion($interview, 'resume');
 
         return response()->json([
             'question' => $nextQuestion,
         ]);
     }
 
-    private function generateNextQuestion(Interview $interview): Question
+    private function generateNextQuestion(Interview $interview, string $operation = 'answer'): Question
     {
         ignore_user_abort(true);
 
-        return Cache::lock("interview:{$interview->id}:generating", 120)->block(120, function () use ($interview): Question {
+        return Cache::lock("interview:{$interview->id}:generating", 120)->block(120, function () use ($interview, $operation): Question {
             $latest = $interview->questions()->with('answer')->orderByDesc('order')->first();
 
             // Əgər cavablanmamış sual artıq yaranıbsa (məs. paralel sorğu bitibsə), təkrar AI çağırışı etmə
@@ -272,6 +306,20 @@ class InterviewController extends Controller
             }
 
             broadcast(new AiResponseChunk($interview->id, '', done: true));
+
+            $usage = method_exists($this->aiProvider, 'getLastUsage')
+                ? $this->aiProvider->getLastUsage()
+                : null;
+            if ($interview->user) {
+                $this->usageTracker->record(
+                    $interview->user,
+                    $interview->id,
+                    $operation,
+                    $usage,
+                    $systemPrompt,
+                    $fullResponse,
+                );
+            }
 
             return Question::create([
                 'interview_id' => $interview->id,

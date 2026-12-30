@@ -128,6 +128,20 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perHour(30)->by($userKey);
         });
 
+        RateLimiter::for('interview-answer', function (Request $request): array|Limit {
+            if ($request->user()?->hasRole('admin')) {
+                return Limit::none();
+            }
+
+            $userKey = 'user:'.($request->user()?->id ?? 'guest');
+
+            return [
+                Limit::perMinute(10)->by($userKey),
+                Limit::perHour(120)->by($userKey),
+                Limit::perMinute(30)->by($request->ip()),
+            ];
+        });
+
         RateLimiter::for('interview-complete', function (Request $request): array|Limit {
             if ($request->user()?->hasRole('admin')) {
                 return Limit::none();

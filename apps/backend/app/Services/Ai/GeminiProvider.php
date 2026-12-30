@@ -2,7 +2,11 @@
 
 namespace App\Services\Ai;
 
+use Illuminate\Contracts\Redis\LimiterTimeoutException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Redis;
 use RuntimeException;
 
 class GeminiProvider implements AiProviderInterface
@@ -19,6 +23,19 @@ class GeminiProvider implements AiProviderInterface
 
     private int $maxTokensJson;
 
+    private int $maxConcurrent;
+
+    private int $queueWaitSeconds;
+
+    private int $maxRetries;
+
+    private int $backoffBaseMs;
+
+    /**
+     * @var array{prompt_tokens: int, completion_tokens: int, total_tokens: int, model: string, provider: string}|null
+     */
+    private ?array $lastUsage = null;
+
     public function __construct()
     {
         $this->apiKey = (string) config('services.gemini.api_key', '');
@@ -27,43 +44,161 @@ class GeminiProvider implements AiProviderInterface
         $this->timeout = (int) config('services.gemini.timeout', 60);
         $this->maxTokens = (int) config('services.gemini.max_tokens', 1024);
         $this->maxTokensJson = (int) config('services.gemini.max_tokens_json', 4096);
+        $this->maxConcurrent = max(1, (int) config('services.ai_guard.max_concurrent', 5));
+        $this->queueWaitSeconds = max(1, (int) config('services.ai_guard.queue_wait_seconds', 25));
+        $this->maxRetries = max(1, (int) config('services.ai_guard.max_retries', 4));
+        $this->backoffBaseMs = max(100, (int) config('services.ai_guard.backoff_base_ms', 600));
 
         if ($this->apiKey === '') {
             throw new RuntimeException('GEMINI_API_KEY is not configured.');
         }
     }
 
+    /**
+     * @return array{prompt_tokens: int, completion_tokens: int, total_tokens: int, model: string, provider: string}|null
+     */
+    public function getLastUsage(): ?array
+    {
+        return $this->lastUsage;
+    }
+
     public function chat(string $systemPrompt, array $messages, bool $json = false): string
     {
+        $this->lastUsage = null;
         $payload = $this->buildPayload($systemPrompt, $messages, json: $json);
 
-        $response = Http::timeout($this->timeout)
-            ->retry(2, 800, fn (\Throwable $e, $request) => true, throw: false)
-            ->withHeaders(['x-goog-api-key' => $this->apiKey])
-            ->post("{$this->baseUrl}/models/{$this->model}:generateContent", $payload);
+        return $this->withConcurrencySlot(function () use ($payload): string {
+            $response = $this->sendWithBackoff(
+                "{$this->baseUrl}/models/{$this->model}:generateContent",
+                $payload,
+                stream: false,
+            );
 
-        if ($response->failed()) {
-            throw new RuntimeException('Gemini API error ('.$response->status().'): '.$response->body());
-        }
+            $decoded = $response->json() ?? [];
+            $this->captureUsage($decoded);
 
-        return $this->extractText($response->json() ?? []);
+            return $this->extractText($decoded);
+        });
     }
 
     public function streamResponse(string $systemPrompt, array $messages, callable $onChunk): void
     {
+        $this->lastUsage = null;
         $payload = $this->buildPayload($systemPrompt, $messages, json: false);
 
-        $response = null;
-        for ($attempt = 0; $attempt < 3; $attempt++) {
-            $response = Http::timeout($this->timeout)
-                ->withHeaders(['x-goog-api-key' => $this->apiKey])
-                ->withOptions(['stream' => true])
-                ->post("{$this->baseUrl}/models/{$this->model}:streamGenerateContent?alt=sse", $payload);
+        $this->withConcurrencySlot(function () use ($payload, $onChunk): void {
+            $response = $this->sendWithBackoff(
+                "{$this->baseUrl}/models/{$this->model}:streamGenerateContent?alt=sse",
+                $payload,
+                stream: true,
+            );
 
-            if (! in_array($response->status(), [429, 503], true)) {
+            $body = $response->toPsrResponse()->getBody();
+            $buffer = '';
+
+            while (! $body->eof()) {
+                $buffer .= $body->read(1024);
+
+                while (($newlinePos = strpos($buffer, "\n")) !== false) {
+                    $line = trim(substr($buffer, 0, $newlinePos));
+                    $buffer = substr($buffer, $newlinePos + 1);
+
+                    if ($line === '' || ! str_starts_with($line, 'data:')) {
+                        continue;
+                    }
+
+                    $jsonStr = trim(substr($line, 5));
+                    if ($jsonStr === '' || $jsonStr === '[DONE]') {
+                        continue;
+                    }
+
+                    $decoded = json_decode($jsonStr, true);
+                    if (! is_array($decoded)) {
+                        continue;
+                    }
+
+                    $this->captureUsage($decoded);
+
+                    $chunk = $this->extractText($decoded);
+                    if ($chunk !== '') {
+                        $onChunk($chunk);
+                    }
+                }
+            }
+        });
+    }
+
+    /**
+     * Redis funnel ilə eyni anda maksimum N Gemini sorğusuna icazə verir,
+     * artıq sorğuları növbədə gözlədir (Request Queue + Concurrency Limit).
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    private function withConcurrencySlot(callable $callback): mixed
+    {
+        if (app()->runningUnitTests()) {
+            return $callback();
+        }
+
+        try {
+            $result = null;
+            Redis::funnel('gemini:api:concurrency')
+                ->limit($this->maxConcurrent)
+                ->releaseAfter($this->timeout + 5)
+                ->block($this->queueWaitSeconds, function () use ($callback, &$result): void {
+                    $result = $callback();
+                });
+
+            return $result;
+        } catch (LimiterTimeoutException $e) {
+            Log::warning('Gemini concurrency queue timeout', [
+                'limit' => $this->maxConcurrent,
+                'wait_seconds' => $this->queueWaitSeconds,
+            ]);
+
+            throw new RuntimeException('AI servisi hazırda çox yüklüdür. Bir neçə saniyə sonra yenidən cəhd edin.', 503, $e);
+        }
+    }
+
+    /**
+     * 429 / 503 / 500 cavablarında Exponential Backoff + jitter (+ Retry-After) ilə yenidən cəhd edir.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function sendWithBackoff(string $url, array $payload, bool $stream): Response
+    {
+        $response = null;
+
+        for ($attempt = 0; $attempt < $this->maxRetries; $attempt++) {
+            $request = Http::timeout($this->timeout)
+                ->withHeaders(['x-goog-api-key' => $this->apiKey]);
+
+            if ($stream) {
+                $request = $request->withOptions(['stream' => true]);
+            }
+
+            $response = $request->post($url, $payload);
+            $status = $response->status();
+
+            if (! in_array($status, [429, 500, 503], true)) {
                 break;
             }
-            usleep(800_000 * ($attempt + 1));
+
+            if ($attempt === $this->maxRetries - 1) {
+                break;
+            }
+
+            $delayMs = $this->computeBackoffMs($attempt, $response);
+            Log::warning('Gemini transient error, retrying with exponential backoff', [
+                'status' => $status,
+                'attempt' => $attempt + 1,
+                'delay_ms' => $delayMs,
+            ]);
+
+            usleep($delayMs * 1000);
         }
 
         if (! $response || $response->failed()) {
@@ -72,35 +207,47 @@ class GeminiProvider implements AiProviderInterface
             throw new RuntimeException("Gemini API error ({$status}): {$body}");
         }
 
-        $body = $response->toPsrResponse()->getBody();
-        $buffer = '';
+        return $response;
+    }
 
-        while (! $body->eof()) {
-            $buffer .= $body->read(1024);
-
-            while (($newlinePos = strpos($buffer, "\n")) !== false) {
-                $line = trim(substr($buffer, 0, $newlinePos));
-                $buffer = substr($buffer, $newlinePos + 1);
-
-                if ($line === '' || ! str_starts_with($line, 'data:')) {
-                    continue;
-                }
-
-                $jsonStr = trim(substr($line, 5));
-                if ($jsonStr === '' || $jsonStr === '[DONE]') {
-                    continue;
-                }
-
-                $decoded = json_decode($jsonStr, true);
-                if (! is_array($decoded)) {
-                    continue;
-                }
-
-                $chunk = $this->extractText($decoded);
-                if ($chunk !== '') {
-                    $onChunk($chunk);
-                }
+    private function computeBackoffMs(int $attempt, Response $response): int
+    {
+        $retryAfter = $response->header('Retry-After');
+        if (is_numeric($retryAfter)) {
+            $seconds = (int) $retryAfter;
+            if ($seconds > 0 && $seconds <= 10) {
+                return $seconds * 1000;
             }
+        }
+
+        $exponential = min(8000, $this->backoffBaseMs * (2 ** $attempt));
+        $jitter = random_int(100, 400);
+
+        return $exponential + $jitter;
+    }
+
+    /**
+     * @param  array<string, mixed>  $decoded
+     */
+    private function captureUsage(array $decoded): void
+    {
+        $meta = $decoded['usageMetadata'] ?? null;
+        if (! is_array($meta)) {
+            return;
+        }
+
+        $prompt = (int) ($meta['promptTokenCount'] ?? 0);
+        $completion = (int) ($meta['candidatesTokenCount'] ?? 0);
+        $total = (int) ($meta['totalTokenCount'] ?? ($prompt + $completion));
+
+        if ($total > 0) {
+            $this->lastUsage = [
+                'prompt_tokens' => $prompt,
+                'completion_tokens' => $completion,
+                'total_tokens' => $total,
+                'model' => $this->model,
+                'provider' => 'gemini',
+            ];
         }
     }
 
