@@ -20,10 +20,10 @@ export default function Layout() {
     <div className="flex h-dvh overflow-hidden bg-bg text-text-primary print:block print:h-auto print:overflow-visible">
       <SkipLink />
 
-      <Sidebar />
+      {!focusMode && <Sidebar />}
 
       <div className="flex min-w-0 flex-1 flex-col print:block print:h-auto print:overflow-visible">
-        <Topbar />
+        <Topbar showLogo={focusMode} />
         <main
           id="main"
           ref={mainRef}

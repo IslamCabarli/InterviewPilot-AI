@@ -359,7 +359,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
 
   return (
     <PageTransition className="h-full">
-      <div className="mx-auto flex h-full w-full max-w-5xl flex-col px-4 sm:px-6 lg:px-8">
+      <div className="flex h-full w-full flex-col px-4 sm:px-8 lg:px-12">
 
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border py-3">
           <div className="flex min-w-0 items-center gap-3">
