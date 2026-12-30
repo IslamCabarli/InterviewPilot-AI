@@ -1,0 +1,27 @@
+{
+  "name": "InterviewPilot AI — AI ilə texniki müsahibə təcrübəsi",
+  "short_name": "InterviewPilot AI",
+  "description": "Səslə danış, AI müsahibəçi real vaxtda sual versin, cavabını qiymətləndirsin və ətraflı hesabat hazırlasın.",
+  "lang": "az",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0e0f12",
+  "theme_color": "#2554f6",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

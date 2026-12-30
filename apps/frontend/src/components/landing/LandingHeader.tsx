@@ -6,6 +6,7 @@ import { buttonStyles } from '../ui/buttonStyles'
 const links = [
   { href: '#features', label: 'Xüsusiyyətlər' },
   { href: '#how', label: 'Necə işləyir' },
+  { href: '#faq', label: 'Suallar' },
 ]
 
 export default function LandingHeader() {

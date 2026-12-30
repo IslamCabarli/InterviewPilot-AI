@@ -1,3 +1,4 @@
+import Faq from '../components/landing/Faq'
 import FinalCta from '../components/landing/FinalCta'
 import Features from '../components/landing/Features'
 import Hero from '../components/landing/Hero'
@@ -15,6 +16,7 @@ export default function Landing() {
         <Hero />
         <Features />
         <HowItWorks />
+        <Faq />
         <FinalCta />
       </main>
       <LandingFooter />

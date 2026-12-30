@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router'
-import { getPageTitle } from '../lib/pageTitle'
+import { applyPageSeo } from '../lib/seo'
 
 export default function RouteEffects() {
   const { pathname } = useLocation()
@@ -8,8 +8,7 @@ export default function RouteEffects() {
   const announcerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const title = getPageTitle(pathname)
-    document.title = title
+    const { title } = applyPageSeo(pathname)
 
     const navigated = previousPath.current !== null && previousPath.current !== pathname
     previousPath.current = pathname

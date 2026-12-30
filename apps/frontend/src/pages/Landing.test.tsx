@@ -28,4 +28,13 @@ describe('Landing', () => {
     expect(screen.getByRole('heading', { name: 'Lokal AI' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Ətraflı hesabat' })).toBeInTheDocument()
   })
+
+  it('renders the FAQ section for search and user guidance', () => {
+    renderWithProviders(<Landing />)
+
+    expect(
+      screen.getByRole('heading', { name: 'Müsahibə hazırlığı haqqında suallar' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('InterviewPilot AI nədir və necə işləyir?')).toBeInTheDocument()
+  })
 })

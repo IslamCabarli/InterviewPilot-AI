@@ -1,2 +1,16 @@
 User-agent: *
 Allow: /
+Disallow: /dashboard
+Disallow: /interview
+Disallow: /interviews/
+Disallow: /profile
+Disallow: /settings
+Disallow: /billing
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /api/
+Disallow: /admin
+Disallow: /sanctum/
+Disallow: /broadcasting/
+
+Sitemap: https://interviewpilotai.tech/sitemap.xml

@@ -236,6 +236,7 @@ services:
       target: production
       args:
         VITE_API_URL: https://${DOMAIN}/api
+        VITE_SITE_URL: https://${DOMAIN}
         VITE_REVERB_APP_KEY: ${REVERB_APP_KEY}
         VITE_REVERB_HOST: ${DOMAIN}
         VITE_REVERB_PORT: 443
