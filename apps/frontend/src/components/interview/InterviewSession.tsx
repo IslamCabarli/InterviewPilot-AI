@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Send, Volume2, VolumeX } from 'lucide-react'
 import { useNavigate } from 'react-router'
-import { completeInterview, submitAnswer } from '../../api/interview'
+import { completeInterview, resumeInterview, submitAnswer } from '../../api/interview'
 import { transcribeAudio } from '../../api/speech'
 import { useAudioRecorder } from '../../hooks/useAudioRecorder'
 import { useSpeech } from '../../hooks/useSpeech'
@@ -61,6 +61,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const streamSpeechRef = useRef({ buffer: '', streamedAny: false })
+  const resumedRef = useRef(false)
 
   const { isRecording, stream, startRecording, stopRecording } = useAudioRecorder()
   const {
@@ -74,21 +75,29 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
     cycleSpeed: cycleVoiceSpeed,
   } = useSpeech()
 
+  const applyAiQuestion = (question: { id: number; content: string }) => {
+    setCurrentQuestionId(question.id)
+    setMessages((prev) => {
+      const last = prev[prev.length - 1]
+      if (last?.role === 'ai' && last.content === question.content) return prev
+      return [...prev, { role: 'ai', content: question.content }]
+    })
+    setStreamingText('')
+
+    const speechState = streamSpeechRef.current
+    if (!speechState.streamedAny) {
+      speak(question.content)
+    } else if (speechState.buffer.trim()) {
+      enqueueSpeech(speechState.buffer)
+    }
+    streamSpeechRef.current = { buffer: '', streamedAny: false }
+  }
+
   const answerMutation = useMutation({
     mutationFn: ({ questionId, content }: { questionId: number; content: string }) =>
       submitAnswer(seed.interviewId, questionId, content),
     onSuccess: ({ question }) => {
-      setCurrentQuestionId(question.id)
-      setMessages((prev) => [...prev, { role: 'ai', content: question.content }])
-      setStreamingText('')
-
-      const speechState = streamSpeechRef.current
-      if (!speechState.streamedAny) {
-        speak(question.content)
-      } else if (speechState.buffer.trim()) {
-        enqueueSpeech(speechState.buffer)
-      }
-      streamSpeechRef.current = { buffer: '', streamedAny: false }
+      applyAiQuestion(question)
     },
     onError: (error, { content }) => {
       setStreamingText('')
@@ -100,6 +109,19 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
       })
       setInput((current) => (current.trim() ? current : content))
       toast.error(getApiErrorMessage(error, 'Cavab göndərilə bilmədi. Yenidən cəhd et.'))
+    },
+  })
+
+  const resumeMutation = useMutation({
+    mutationFn: () => resumeInterview(seed.interviewId),
+    onSuccess: ({ question }) => {
+      applyAiQuestion(question)
+    },
+    onError: (error) => {
+      setStreamingText('')
+      streamSpeechRef.current = { buffer: '', streamedAny: false }
+      stopSpeaking()
+      toast.error(getApiErrorMessage(error, 'AI cavabını davam etdirmək mümkün olmadı. Səhifəni yeniləyin.'))
     },
   })
 
@@ -147,12 +169,19 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   }, [seed.interviewId, enqueueSpeech])
 
   useEffect(() => {
+    if (seed.needsResume && !resumedRef.current) {
+      resumedRef.current = true
+      resumeMutation.mutate()
+    }
+  }, [seed.needsResume, resumeMutation])
+
+  useEffect(() => {
     if (!seed.speakInitial) return
     const last = seed.messages[seed.messages.length - 1]
     if (last?.role === 'ai') speak(last.content)
   }, [seed, speak])
 
-  const isThinking = answerMutation.isPending
+  const isThinking = answerMutation.isPending || resumeMutation.isPending
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({

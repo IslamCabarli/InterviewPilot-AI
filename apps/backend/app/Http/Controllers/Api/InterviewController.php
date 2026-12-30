@@ -13,6 +13,7 @@ use App\Services\Ai\InterviewEvaluator;
 use App\Services\Ai\InterviewPromptBuilder;
 use App\Services\Billing\PlanGate;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use OpenApi\Attributes as OA;
 
 class InterviewController extends Controller
@@ -179,41 +180,76 @@ class InterviewController extends Controller
             'content' => $validated['content'],
         ]);
 
-        $cvText = $interview->use_cv ? $interview->user->cv_text : null;
-        $systemPrompt = $this->promptBuilder->build($interview->type, $interview->difficulty, $cvText);
-        $conversation = $this->conversationBuilder->build($interview);
-
-        $fullResponse = '';
-        $buffer = '';
-        $lastFlush = 0.0;
-
-        $this->aiProvider->streamResponse($systemPrompt, $conversation, function ($chunk) use (&$fullResponse, &$buffer, &$lastFlush, $interview) {
-            $fullResponse .= $chunk;
-            $buffer .= $chunk;
-
-            $now = microtime(true);
-            if ($now - $lastFlush >= self::BROADCAST_INTERVAL) {
-                broadcast(new AiResponseChunk($interview->id, $buffer));
-                $buffer = '';
-                $lastFlush = $now;
-            }
-        });
-
-        if ($buffer !== '') {
-            broadcast(new AiResponseChunk($interview->id, $buffer));
-        }
-
-        broadcast(new AiResponseChunk($interview->id, '', done: true));
-
-        $nextQuestion = Question::create([
-            'interview_id' => $interview->id,
-            'content' => $fullResponse,
-            'order' => $currentQuestionCount + 1,
-        ]);
+        $nextQuestion = $this->generateNextQuestion($interview);
 
         return response()->json([
             'question' => $nextQuestion,
         ]);
+    }
+
+    public function resume(Request $request, Interview $interview)
+    {
+        $this->authorizeInterview($request, $interview);
+
+        if (! $interview->isActive()) {
+            return response()->json([
+                'message' => 'Bu müsahibə artıq tamamlanıb.',
+                'code' => 'interview_not_active',
+            ], 422);
+        }
+
+        $nextQuestion = $this->generateNextQuestion($interview);
+
+        return response()->json([
+            'question' => $nextQuestion,
+        ]);
+    }
+
+    private function generateNextQuestion(Interview $interview): Question
+    {
+        ignore_user_abort(true);
+
+        return Cache::lock("interview:{$interview->id}:generating", 120)->block(120, function () use ($interview): Question {
+            $latest = $interview->questions()->with('answer')->orderByDesc('order')->first();
+
+            // Əgər cavablanmamış sual artıq yaranıbsa (məs. paralel sorğu bitibsə), təkrar AI çağırışı etmə
+            if ($latest && $latest->answer === null) {
+                return $latest;
+            }
+
+            $nextOrder = ($latest?->order ?? 0) + 1;
+            $cvText = $interview->use_cv ? $interview->user->cv_text : null;
+            $systemPrompt = $this->promptBuilder->build($interview->type, $interview->difficulty, $cvText);
+            $conversation = $this->conversationBuilder->build($interview);
+
+            $fullResponse = '';
+            $buffer = '';
+            $lastFlush = 0.0;
+
+            $this->aiProvider->streamResponse($systemPrompt, $conversation, function ($chunk) use (&$fullResponse, &$buffer, &$lastFlush, $interview) {
+                $fullResponse .= $chunk;
+                $buffer .= $chunk;
+
+                $now = microtime(true);
+                if ($now - $lastFlush >= self::BROADCAST_INTERVAL) {
+                    broadcast(new AiResponseChunk($interview->id, $buffer));
+                    $buffer = '';
+                    $lastFlush = $now;
+                }
+            });
+
+            if ($buffer !== '') {
+                broadcast(new AiResponseChunk($interview->id, $buffer));
+            }
+
+            broadcast(new AiResponseChunk($interview->id, '', done: true));
+
+            return Question::create([
+                'interview_id' => $interview->id,
+                'content' => $fullResponse,
+                'order' => $nextOrder,
+            ]);
+        });
     }
 
     #[OA\Post(

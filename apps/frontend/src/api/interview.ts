@@ -69,6 +69,11 @@ export const submitAnswer = async (interviewId: number, questionId: number, cont
   return res.data
 }
 
+export const resumeInterview = async (interviewId: number) => {
+  const res = await api.post<{ question: Question }>(`/interviews/${interviewId}/resume`)
+  return res.data
+}
+
 
 
 export const getInterview = async (interviewId: number) => {

@@ -168,38 +168,40 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
                 <dl>
                   <SummaryRow label="Növ" value={type ? getTypeLabel(type) : '—'} />
                   <SummaryRow label="Çətinlik" value={difficulty ? getDifficultyLabel(difficulty) : '—'} />
+                  {pending && useCv && <SummaryRow label="CV" value="Suallar CV-yə uyğunlaşdırılır" />}
                 </dl>
 
-                {!canUseCv ? (
-                  <p className="px-5 py-4 text-xs text-text-secondary">
-                    Questions tailored to your CV are part of Pro.{' '}
-                    <Link to="/billing" className="font-medium text-accent hover:underline">
-                      See plans
-                    </Link>
-                  </p>
-                ) : hasCv ? (
-                  <label className="flex cursor-pointer items-start gap-3 px-5 py-4">
-                    <input
-                      type="checkbox"
-                      checked={useCv}
-                      onChange={(event) => setCvChoice(event.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-border accent-accent"
-                    />
-                    <span>
-                      <span className="block text-sm font-medium">Sualları CV-mə uyğunlaşdır</span>
-                      <span className="mt-0.5 block text-xs text-text-secondary">
-                        AI təcrübən və layihələrin əsasında suallar verəcək.
+                {!pending &&
+                  (!canUseCv ? (
+                    <p className="px-5 py-4 text-xs text-text-secondary">
+                      Questions tailored to your CV are part of Pro.{' '}
+                      <Link to="/billing" className="font-medium text-accent hover:underline">
+                        See plans
+                      </Link>
+                    </p>
+                  ) : hasCv ? (
+                    <label className="flex cursor-pointer items-start gap-3 px-5 py-4">
+                      <input
+                        type="checkbox"
+                        checked={useCv}
+                        onChange={(event) => setCvChoice(event.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-border accent-accent"
+                      />
+                      <span>
+                        <span className="block text-sm font-medium">Sualları CV-mə uyğunlaşdır</span>
+                        <span className="mt-0.5 block text-xs text-text-secondary">
+                          AI təcrübən və layihələrin əsasında suallar verəcək.
+                        </span>
                       </span>
-                    </span>
-                  </label>
-                ) : (
-                  <p className="px-5 py-4 text-xs text-text-secondary">
-                    CV yükləsən, suallar təcrübənə uyğunlaşdırıla bilər.{' '}
-                    <Link to="/profile" className="font-medium text-accent hover:underline">
-                      Profilə keç
-                    </Link>
-                  </p>
-                )}
+                    </label>
+                  ) : (
+                    <p className="px-5 py-4 text-xs text-text-secondary">
+                      CV yükləsən, suallar təcrübənə uyğunlaşdırıla bilər.{' '}
+                      <Link to="/profile" className="font-medium text-accent hover:underline">
+                        Profilə keç
+                      </Link>
+                    </p>
+                  ))}
               </Card>
             )}
           </div>

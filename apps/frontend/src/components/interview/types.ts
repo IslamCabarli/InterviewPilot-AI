@@ -10,4 +10,5 @@ export interface SessionSeed {
   currentQuestionId: number | null
   messages: ChatMessage[]
   speakInitial: boolean
+  needsResume?: boolean
 }

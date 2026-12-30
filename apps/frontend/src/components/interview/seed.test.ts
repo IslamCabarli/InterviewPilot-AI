@@ -49,15 +49,19 @@ describe('seedFromInterview', () => {
     expect(seed.currentQuestionId).toBe(2)
   })
 
-  it('falls back to the last question when everything is answered', () => {
+  it('marks needsResume when everything is answered', () => {
     const seed = seedFromInterview(
       interview([question(1, 1, 'A', 'cavab'), question(2, 2, 'B', 'cavab')]),
     )
 
     expect(seed.currentQuestionId).toBe(2)
+    expect(seed.needsResume).toBe(true)
+    expect(seed.speakInitial).toBe(false)
   })
 
-  it('does not speak when restoring', () => {
-    expect(seedFromInterview(interview([question(1, 1, 'A')])).speakInitial).toBe(false)
+  it('resumes speaking the pending AI question when restoring', () => {
+    const seed = seedFromInterview(interview([question(1, 1, 'A')]))
+    expect(seed.speakInitial).toBe(true)
+    expect(seed.needsResume).toBe(false)
   })
 })

@@ -9,6 +9,7 @@ export function seedFromStart(interview: Interview, question: Question): Session
     currentQuestionId: question.id,
     messages: [{ role: 'ai', content: question.content }],
     speakInitial: true,
+    needsResume: false,
   }
 }
 
@@ -28,6 +29,7 @@ export function seedFromInterview(interview: Interview): SessionSeed {
   }
 
   const lastQuestion = questions[questions.length - 1]
+  const needsResume = pendingQuestionId === null
 
   return {
     interviewId: interview.id,
@@ -35,6 +37,7 @@ export function seedFromInterview(interview: Interview): SessionSeed {
     difficulty: interview.difficulty,
     currentQuestionId: pendingQuestionId ?? lastQuestion?.id ?? null,
     messages,
-    speakInitial: false,
+    speakInitial: !needsResume,
+    needsResume,
   }
 }
