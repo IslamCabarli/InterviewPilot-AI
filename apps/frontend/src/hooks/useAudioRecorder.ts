@@ -19,7 +19,7 @@ export function useAudioRecorder() {
       if (event.data.size > 0) chunksRef.current.push(event.data)
     }
 
-    recorder.start()
+    recorder.start(250)
     recorderRef.current = recorder
     setStream(mediaStream)
     setIsRecording(true)

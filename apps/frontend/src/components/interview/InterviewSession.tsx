@@ -19,6 +19,36 @@ import { getDifficultyLabel, getTypeLabel } from './options'
 import type { ChatMessage, SessionSeed } from './types'
 import Waveform from './Waveform'
 
+function extractCompleteSentences(buffer: string): { sentences: string[]; remainder: string } {
+  const sentences: string[] = []
+  let rest = buffer
+
+  while (true) {
+    const match = rest.match(/^(.*?[.!?])(?:\s+|$)|^(.*?)\n+/)
+    if (!match) break
+
+    const candidate = (match[1] ?? match[2] ?? '').trim()
+    const consumedLength = match[0].length
+    const isLineBreak = match[2] !== undefined
+
+    // Avoid splitting very short fragments like "1." or "e.g." unless it's a line break or !/?
+    if (!isLineBreak && candidate.length < 18 && !/[!?]$/.test(candidate)) {
+      const nextChunk = rest.slice(consumedLength)
+      const secondMatch = nextChunk.match(/^(.*?[.!?])(?:\s+|$)|^(.*?)\n+/)
+      if (!secondMatch) break
+      const combined = `${candidate} ${(secondMatch[1] ?? secondMatch[2] ?? '').trim()}`.trim()
+      if (combined) sentences.push(combined)
+      rest = nextChunk.slice(secondMatch[0].length)
+      continue
+    }
+
+    if (candidate) sentences.push(candidate)
+    rest = rest.slice(consumedLength)
+  }
+
+  return { sentences, remainder: rest }
+}
+
 export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -30,14 +60,18 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   const [isTranscribing, setIsTranscribing] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const streamSpeechRef = useRef({ buffer: '', streamedAny: false })
 
   const { isRecording, stream, startRecording, stopRecording } = useAudioRecorder()
   const {
     enabled: voiceEnabled,
+    speed: voiceSpeed,
     isSpeaking,
     speak,
+    enqueue: enqueueSpeech,
     stop: stopSpeaking,
     toggle: toggleVoice,
+    cycleSpeed: cycleVoiceSpeed,
   } = useSpeech()
 
   const answerMutation = useMutation({
@@ -47,10 +81,19 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
       setCurrentQuestionId(question.id)
       setMessages((prev) => [...prev, { role: 'ai', content: question.content }])
       setStreamingText('')
-      void speak(question.content)
+
+      const speechState = streamSpeechRef.current
+      if (!speechState.streamedAny) {
+        speak(question.content)
+      } else if (speechState.buffer.trim()) {
+        enqueueSpeech(speechState.buffer)
+      }
+      streamSpeechRef.current = { buffer: '', streamedAny: false }
     },
     onError: (error, { content }) => {
       setStreamingText('')
+      streamSpeechRef.current = { buffer: '', streamedAny: false }
+      stopSpeaking()
       setMessages((prev) => {
         const last = prev[prev.length - 1]
         return last?.role === 'user' && last.content === content ? prev.slice(0, -1) : prev
@@ -79,19 +122,34 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
     echo
       .private(`interview.${seed.interviewId}`)
       .listen('.AiResponseChunk', (data: { chunk: string; done: boolean }) => {
-        if (!data.done) setStreamingText((prev) => prev + data.chunk)
+        if (!data.done) {
+          setStreamingText((prev) => prev + data.chunk)
+          const { sentences, remainder } = extractCompleteSentences(
+            streamSpeechRef.current.buffer + data.chunk,
+          )
+          streamSpeechRef.current.buffer = remainder
+          for (const sentence of sentences) {
+            streamSpeechRef.current.streamedAny = true
+            enqueueSpeech(sentence)
+          }
+        } else if (streamSpeechRef.current.buffer.trim()) {
+          const tail = streamSpeechRef.current.buffer.trim()
+          streamSpeechRef.current.buffer = ''
+          streamSpeechRef.current.streamedAny = true
+          enqueueSpeech(tail)
+        }
       })
 
     return () => {
       echo.leaveChannel(`interview.${seed.interviewId}`)
       echo.disconnect()
     }
-  }, [seed.interviewId])
+  }, [seed.interviewId, enqueueSpeech])
 
   useEffect(() => {
     if (!seed.speakInitial) return
     const last = seed.messages[seed.messages.length - 1]
-    if (last?.role === 'ai') void speak(last.content)
+    if (last?.role === 'ai') speak(last.content)
   }, [seed, speak])
 
   const isThinking = answerMutation.isPending
@@ -123,6 +181,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
     const content = input.trim()
     if (!content || currentQuestionId === null || !canSend) return
 
+    streamSpeechRef.current = { buffer: '', streamedAny: false }
     stopSpeaking()
     setMessages((prev) => [...prev, { role: 'user', content }])
     setInput('')
@@ -179,6 +238,18 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {voiceEnabled && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="px-2 font-mono text-xs"
+                onClick={cycleVoiceSpeed}
+                aria-label="Danışıq sürəti"
+                title="AI danışıq sürətini dəyiş"
+              >
+                {voiceSpeed}x
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="sm"

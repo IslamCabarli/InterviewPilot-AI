@@ -21,6 +21,7 @@ VOICE_MODEL = os.getenv(
 MAX_TEXT_LENGTH = int(os.getenv("TTS_MAX_TEXT_LENGTH", "2000"))
 TTS_TIMEOUT_SECONDS = float(os.getenv("TTS_TIMEOUT_SECONDS", "25"))
 MAX_CONCURRENT_REQUESTS = int(os.getenv("MAX_CONCURRENT_REQUESTS", "4"))
+PIPER_LENGTH_SCALE = os.getenv("PIPER_LENGTH_SCALE", "0.85")
 
 if APP_ENV == "production" and not SERVICE_SECRET:
     raise RuntimeError("SPEECH_SERVICE_SECRET must be set in production.")
@@ -46,6 +47,8 @@ def _run_piper(text: str, output_path: str) -> bytes:
             PIPER_EXE,
             "--model",
             VOICE_MODEL,
+            "--length_scale",
+            PIPER_LENGTH_SCALE,
             "--output_file",
             output_path,
         ],

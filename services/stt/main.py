@@ -104,6 +104,11 @@ async def transcribe(file: UploadFile = File(...)):
                 )
             except asyncio.TimeoutError as exc:
                 raise HTTPException(status_code=504, detail="Transcription timed out.") from exc
+            except av.error.FFmpegError as exc:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Audio file could not be decoded. Please record a little longer and try again.",
+                ) from exc
 
         return {
             "text": text,

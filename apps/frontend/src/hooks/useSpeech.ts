@@ -4,64 +4,152 @@ import { useVoicePreference } from '../lib/voicePreference'
 
 export function useSpeech() {
   const enabled = useVoicePreference((state) => state.enabled)
+  const speed = useVoicePreference((state) => state.speed)
   const setEnabled = useVoicePreference((state) => state.setEnabled)
+  const cycleSpeed = useVoicePreference((state) => state.cycleSpeed)
+
   const [isSpeaking, setIsSpeaking] = useState(false)
   const audioRef = useRef<HTMLAudioElement | null>(null)
-  const urlRef = useRef<string | null>(null)
-  const requestRef = useRef(0)
+  const activeUrlRef = useRef<string | null>(null)
+  const sessionRef = useRef(0)
+  const queueRef = useRef<Promise<string | null>[]>([])
+  const drainingRef = useRef(false)
 
-  const releaseUrl = useCallback(() => {
-    if (urlRef.current) {
-      URL.revokeObjectURL(urlRef.current)
-      urlRef.current = null
+  const releaseActiveUrl = useCallback(() => {
+    if (activeUrlRef.current) {
+      URL.revokeObjectURL(activeUrlRef.current)
+      activeUrlRef.current = null
     }
   }, [])
 
   const teardown = useCallback(() => {
-    requestRef.current += 1
-    audioRef.current?.pause()
-    releaseUrl()
-  }, [releaseUrl])
+    sessionRef.current += 1
+    queueRef.current = []
+    drainingRef.current = false
+    if (audioRef.current) {
+      audioRef.current.onended = null
+      audioRef.current.onerror = null
+      audioRef.current.pause()
+      audioRef.current.removeAttribute('src')
+    }
+    releaseActiveUrl()
+  }, [releaseActiveUrl])
 
   const getAudio = useCallback(() => {
-    if (audioRef.current) return audioRef.current
+    if (!audioRef.current) {
+      audioRef.current = new Audio()
+    }
+    return audioRef.current
+  }, [])
 
-    const audio = new Audio()
-    audio.addEventListener('play', () => setIsSpeaking(true))
-    audio.addEventListener('pause', () => setIsSpeaking(false))
-    audio.addEventListener('error', () => setIsSpeaking(false))
-    audio.addEventListener('ended', () => {
-      setIsSpeaking(false)
-      releaseUrl()
-    })
-    audioRef.current = audio
-    return audio
-  }, [releaseUrl])
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.playbackRate = speed
+    }
+  }, [speed])
 
-  const speak = useCallback(
-    async (text: string) => {
-      if (!useVoicePreference.getState().enabled || !text.trim()) return
-
-      teardown()
-      const requestId = requestRef.current
-
-      try {
-        const url = await synthesizeSpeech(text)
-        if (requestId !== requestRef.current) {
+  const playUrl = useCallback(
+    (url: string, sessionId: number): Promise<void> => {
+      return new Promise((resolve) => {
+        if (sessionId !== sessionRef.current) {
           URL.revokeObjectURL(url)
+          resolve()
           return
         }
 
-        urlRef.current = url
         const audio = getAudio()
+        releaseActiveUrl()
+        activeUrlRef.current = url
         audio.src = url
-        await audio.play()
-      } catch {
-        // TTS servisi işləmir və ya brauzer avtomatik oxutmanı blokladı: səssiz davam edirik
-        setIsSpeaking(false)
+        audio.playbackRate = useVoicePreference.getState().speed
+
+        const finish = () => {
+          audio.onended = null
+          audio.onerror = null
+          releaseActiveUrl()
+          resolve()
+        }
+
+        audio.onended = finish
+        audio.onerror = finish
+
+        setIsSpeaking(true)
+        audio.play().catch(() => {
+          // Brauzer avtomatik oxutmanı blokladı və ya xəta baş verdi: səssiz davam edirik
+          finish()
+        })
+      })
+    },
+    [getAudio, releaseActiveUrl],
+  )
+
+  const drainQueue = useCallback(
+    async (sessionId: number) => {
+      if (drainingRef.current) return
+      drainingRef.current = true
+
+      try {
+        while (queueRef.current.length > 0 && sessionId === sessionRef.current) {
+          const nextPromise = queueRef.current.shift()
+          if (!nextPromise) continue
+
+          const url = await nextPromise
+          if (sessionId !== sessionRef.current) {
+            if (url) URL.revokeObjectURL(url)
+            break
+          }
+
+          if (!url) continue
+          await playUrl(url, sessionId)
+        }
+      } finally {
+        if (sessionId === sessionRef.current) {
+          drainingRef.current = false
+          setIsSpeaking(false)
+        }
       }
     },
-    [getAudio, teardown],
+    [playUrl],
+  )
+
+  const enqueue = useCallback(
+    (text: string) => {
+      const cleaned = text.trim()
+      if (!useVoicePreference.getState().enabled || !cleaned) return
+
+      const sessionId = sessionRef.current
+      const fetchPromise = synthesizeSpeech(cleaned)
+        .then((url) => {
+          if (sessionId !== sessionRef.current) {
+            URL.revokeObjectURL(url)
+            return null
+          }
+          return url
+        })
+        .catch(() => null)
+
+      queueRef.current.push(fetchPromise)
+      void drainQueue(sessionId)
+    },
+    [drainQueue],
+  )
+
+  const speak = useCallback(
+    (text: string) => {
+      const cleaned = text.trim()
+      if (!useVoicePreference.getState().enabled || !cleaned) return
+
+      teardown()
+      const sentences = cleaned
+        .split(/(?<=[.!?])\s+|\n+/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+
+      for (const sentence of sentences) {
+        enqueue(sentence)
+      }
+    },
+    [enqueue, teardown],
   )
 
   const stop = useCallback(() => {
@@ -79,5 +167,5 @@ export function useSpeech() {
     return () => teardown()
   }, [teardown])
 
-  return { enabled, isSpeaking, speak, stop, toggle }
+  return { enabled, speed, isSpeaking, speak, enqueue, stop, toggle, cycleSpeed }
 }

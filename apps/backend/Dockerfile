@@ -58,7 +58,13 @@ RUN composer install --no-dev --no-interaction --no-scripts --no-autoloader --pr
 
 COPY . .
 
-RUN composer dump-autoload --no-dev --optimize --classmap-authoritative
+RUN mkdir -p \
+    storage/framework/cache \
+    storage/framework/sessions \
+    storage/framework/views \
+    storage/logs \
+    bootstrap/cache \
+    && composer dump-autoload --no-dev --optimize --classmap-authoritative
 
 # --- Production runtime (non-root PHP-FPM) ---
 FROM base AS production
