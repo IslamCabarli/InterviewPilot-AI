@@ -174,9 +174,9 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
                 {!pending &&
                   (!canUseCv ? (
                     <p className="px-5 py-4 text-xs text-text-secondary">
-                      Questions tailored to your CV are part of Pro.{' '}
+                      Sualların CV-yə uyğunlaşdırılması Pro plana daxildir.{' '}
                       <Link to="/billing" className="font-medium text-accent hover:underline">
-                        See plans
+                        Planlara bax
                       </Link>
                     </p>
                   ) : hasCv ? (
@@ -209,20 +209,20 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
           {startMutation.isError &&
             (getApiErrorCode(startMutation.error) === 'plan_limit_reached' ? (
               <div role="alert" className="mt-4 rounded-md border border-border bg-surface-muted p-4">
-                <p className="text-sm font-medium">You have reached your interview limit for this period.</p>
+                <p className="text-sm font-medium">Bu dövr üçün müsahibə limitinə çatdın.</p>
                 <p className="mt-1 text-sm text-text-secondary">
-                  Upgrade to Pro for more interviews, voice mode and CV-tailored questions.
+                  Daha çox müsahibə, səsli rejim və CV-yə uyğun suallar üçün Pro plana keç.
                 </p>
                 <Link to="/billing" className={buttonStyles({ size: 'sm', className: 'mt-3' })}>
-                  See plans
+                  Planlara bax
                 </Link>
               </div>
             ) : (
               <p role="alert" className="mt-4 text-sm text-danger">
                 {getApiErrorMessage(
                   startMutation.error,
-                  'Could not start the interview.',
-                  'The AI service is not responding. Please try again in a moment.',
+                  'Müsahibəni başlatmaq mümkün olmadı.',
+                  'AI servisi cavab vermir. Bir az sonra yenidən cəhd et.',
                 )}
               </p>
             ))}

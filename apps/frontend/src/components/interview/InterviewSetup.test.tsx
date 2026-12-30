@@ -104,6 +104,6 @@ describe('InterviewSetup', () => {
     await goToLastStep(user)
     await user.click(screen.getByRole('button', { name: 'Müsahibəyə başla' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not start the interview.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Müsahibəni başlatmaq mümkün olmadı.')
   })
 })

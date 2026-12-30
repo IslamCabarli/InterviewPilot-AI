@@ -14,6 +14,7 @@ use App\Services\Ai\InterviewPromptBuilder;
 use App\Services\Billing\PlanGate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use OpenApi\Attributes as OA;
 
 class InterviewController extends Controller
@@ -72,27 +73,52 @@ class InterviewController extends Controller
             ], 403);
         }
 
-        $interview = Interview::create([
-            'user_id' => $request->user()->id,
-            'type' => $validated['type'],
-            'difficulty' => $validated['difficulty'],
-            'use_cv' => $validated['use_cv'] ?? false,
-            'status' => 'in_progress',
-            'started_at' => now(),
-        ]);
+        $existingActive = $user->interviews()
+            ->where('status', 'in_progress')
+            ->withCount('questions')
+            ->latest('id')
+            ->first();
 
-        $cvText = $interview->use_cv ? $request->user()->cv_text : null;
+        if ($existingActive) {
+            if ($existingActive->questions_count > 0) {
+                return response()->json([
+                    'message' => 'Artıq aktiv müsahibəniz var. Əvvəlcə onu tamamlayın.',
+                    'code' => 'active_interview_exists',
+                    'interview_id' => $existingActive->id,
+                ], 409);
+            }
+
+            $existingActive->delete();
+        }
+
+        ignore_user_abort(true);
+
+        $useCv = (bool) ($validated['use_cv'] ?? false);
+        $cvText = $useCv ? $user->cv_text : null;
         $systemPrompt = $this->promptBuilder->build($validated['type'], $validated['difficulty'], $cvText);
 
         $aiResponse = $this->aiProvider->chat($systemPrompt, [
             ['role' => 'user', 'content' => 'Start the interview.'],
         ]);
 
-        $question = Question::create([
-            'interview_id' => $interview->id,
-            'content' => $aiResponse,
-            'order' => 1,
-        ]);
+        [$interview, $question] = DB::transaction(function () use ($user, $validated, $useCv, $aiResponse): array {
+            $interview = Interview::create([
+                'user_id' => $user->id,
+                'type' => $validated['type'],
+                'difficulty' => $validated['difficulty'],
+                'use_cv' => $useCv,
+                'status' => 'in_progress',
+                'started_at' => now(),
+            ]);
+
+            $question = Question::create([
+                'interview_id' => $interview->id,
+                'content' => $aiResponse,
+                'order' => 1,
+            ]);
+
+            return [$interview, $question];
+        });
 
         return response()->json([
             'interview' => $interview,
