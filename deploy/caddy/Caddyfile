@@ -20,8 +20,8 @@
         reverse_proxy reverb:8080
     }
 
-    # Laravel API, Sanctum CSRF, Broadcasting Auth, Filament Admin, Healthcheck
-    @backend path /api/* /sanctum/* /broadcasting/* /admin /admin/* /livewire/* /up
+    # Laravel API, Sanctum CSRF, Broadcasting Auth, Filament Admin & Assets, Livewire, Healthcheck
+    @backend path /api/* /sanctum/* /broadcasting/* /admin /admin/* /livewire/* /livewire-*/* /css/filament/* /js/filament/* /fonts/filament/* /up
     handle @backend {
         reverse_proxy backend-nginx:8000
     }
