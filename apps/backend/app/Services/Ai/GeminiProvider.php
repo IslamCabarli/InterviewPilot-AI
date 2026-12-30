@@ -148,9 +148,20 @@ class GeminiProvider implements AiProviderInterface
             Redis::funnel('gemini:api:concurrency')
                 ->limit($this->maxConcurrent)
                 ->releaseAfter($this->timeout + 5)
-                ->block($this->queueWaitSeconds, function () use ($callback, &$result): void {
-                    $result = $callback();
-                });
+                ->block($this->queueWaitSeconds)
+                ->then(
+                    function () use ($callback, &$result): void {
+                        $result = $callback();
+                    },
+                    function (): void {
+                        Log::warning('Gemini concurrency queue timeout', [
+                            'limit' => $this->maxConcurrent,
+                            'wait_seconds' => $this->queueWaitSeconds,
+                        ]);
+
+                        throw new RuntimeException('AI servisi hazırda çox yüklüdür. Bir neçə saniyə sonra yenidən cəhd edin.', 503);
+                    },
+                );
 
             return $result;
         } catch (LimiterTimeoutException $e) {
