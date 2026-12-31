@@ -40,9 +40,17 @@ describe('Landing', () => {
     ).toHaveAttribute('href', '/interviews/frontend')
   })
 
-  it('renders English and Russian localized variants', () => {
-    renderWithProviders(<Landing locale="en" />)
+  it('renders English and Russian localized variants including HeroPreview', () => {
+    const { unmount } = renderWithProviders(<Landing locale="en" />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/real-time AI interviewer/i)
+    expect(screen.getByText('Backend interview')).toBeInTheDocument()
+    expect(screen.getByText('Technical depth')).toBeInTheDocument()
+    unmount()
+
+    renderWithProviders(<Landing locale="ru" />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/ИИ-интервьюером/i)
+    expect(screen.getByText('Backend-собеседование')).toBeInTheDocument()
+    expect(screen.getByText('Технические знания')).toBeInTheDocument()
   })
 
   it('renders the FAQ section for search and user guidance', () => {

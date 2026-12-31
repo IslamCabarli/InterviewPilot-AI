@@ -61,7 +61,7 @@ export default function LandingHeader({
 
         <div className="flex items-center gap-2">
           <nav
-            aria-label="Dil seçimi"
+            aria-label={copy.languageSwitcherAriaLabel}
             className="mr-1 hidden items-center rounded-md border border-border p-0.5 text-xs sm:inline-flex"
           >
             {LOCALE_LINKS.map((item) => {

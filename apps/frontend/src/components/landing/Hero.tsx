@@ -41,7 +41,7 @@ export default function Hero({ locale = 'az' }: { locale?: PublicLocale }) {
         </div>
 
         <div>
-          <HeroPreview />
+          <HeroPreview locale={locale} />
         </div>
       </div>
     </section>

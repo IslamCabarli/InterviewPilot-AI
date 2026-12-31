@@ -14,7 +14,7 @@ export default function LandingFooter({ locale = 'az' }: { locale?: PublicLocale
           <div className="space-y-3">
             <Logo />
             <p className="max-w-xs text-xs leading-relaxed text-text-secondary">
-              InterviewPilot AI — Səsli AI müsahibəçi, Live Coding və CV-yə uyğun texniki müsahibə hazırlığı.
+              {copy.footerTagline}
             </p>
             <div className="flex items-center gap-3 pt-1 text-xs text-text-secondary">
               <Link to="/" lang="az" className="hover:text-text-primary">
@@ -42,7 +42,7 @@ export default function LandingFooter({ locale = 'az' }: { locale?: PublicLocale
                     to={`/interviews/${track.slug}`}
                     className="transition-colors hover:text-text-primary"
                   >
-                    {track.shortLabel} Müsahibə
+                    {track.shortLabel} {copy.footerTrackSuffix}
                   </Link>
                 </li>
               ))}
@@ -51,7 +51,7 @@ export default function LandingFooter({ locale = 'az' }: { locale?: PublicLocale
 
           <div>
             <p className="font-display text-xs font-semibold uppercase tracking-wider text-text-primary">
-              Resurslar
+              {copy.footerResources}
             </p>
             <ul className="mt-3 space-y-2 text-xs text-text-secondary">
               <li>
@@ -79,7 +79,7 @@ export default function LandingFooter({ locale = 'az' }: { locale?: PublicLocale
 
           <div>
             <p className="font-display text-xs font-semibold uppercase tracking-wider text-text-primary">
-              Hüquqi & Hesab
+              {copy.footerLegal}
             </p>
             <ul className="mt-3 space-y-2 text-xs text-text-secondary">
               <li>

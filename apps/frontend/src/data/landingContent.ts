@@ -23,12 +23,25 @@ export interface LocalizedFaq {
   answer: string
 }
 
+export interface LocalizedHeroPreview {
+  title: string
+  difficulty: string
+  status: string
+  interviewerLabel: string
+  question: string
+  userLabel: string
+  answer: string
+  reportLabel: string
+  metrics: { label: string; value: number; max: number }[]
+}
+
 export interface LandingLocaleContent {
   locale: PublicLocale
   path: '/' | '/en' | '/ru'
   nav: {
     mainAriaLabel: string
     footerAriaLabel: string
+    languageSwitcherAriaLabel: string
     features: string
     tracks: string
     how: string
@@ -40,6 +53,10 @@ export interface LandingLocaleContent {
     privacy: string
     terms: string
     copyright: string
+    footerTagline: string
+    footerResources: string
+    footerLegal: string
+    footerTrackSuffix: string
   }
   hero: {
     badge: string
@@ -49,6 +66,7 @@ export interface LandingLocaleContent {
     secondaryCta: string
     stackNote: string
   }
+  heroPreview: LocalizedHeroPreview
   featuresSection: {
     eyebrow: string
     title: string
@@ -86,6 +104,7 @@ export const LANDING_CONTENT: Record<PublicLocale, LandingLocaleContent> = {
     nav: {
       mainAriaLabel: 'Əsas',
       footerAriaLabel: 'Alt menyu',
+      languageSwitcherAriaLabel: 'Dil seçimi',
       features: 'Xüsusiyyətlər',
       tracks: 'İstiqamətlər',
       how: 'Necə işləyir',
@@ -97,6 +116,11 @@ export const LANDING_CONTENT: Record<PublicLocale, LandingLocaleContent> = {
       privacy: 'Məxfilik',
       terms: 'Şərtlər',
       copyright: 'Bütün hüquqlar qorunur',
+      footerTagline:
+        'InterviewPilot AI — Səsli AI müsahibəçi, Live Coding və CV-yə uyğun texniki müsahibə hazırlığı.',
+      footerResources: 'Resurslar',
+      footerLegal: 'Hüquqi & Hesab',
+      footerTrackSuffix: 'Müsahibə',
     },
     hero: {
       badge: 'Səsli AI Müsahibəçi · Live Coding · AZ / EN / RU',
@@ -106,6 +130,22 @@ export const LANDING_CONTENT: Record<PublicLocale, LandingLocaleContent> = {
       primaryCta: 'Pulsuz başla',
       secondaryCta: 'Sual bankına bax',
       stackNote: 'Backend · Frontend · Fullstack · DevOps · System Design · HR',
+    },
+    heroPreview: {
+      title: 'Backend müsahibəsi',
+      difficulty: 'Medium səviyyə',
+      status: 'Danışır',
+      interviewerLabel: 'İnterviewer',
+      question: 'Laravel-də dependency injection necə işləyir və nə üçün vacibdir?',
+      userLabel: 'Sən',
+      answer:
+        'Service container sinfin asılılıqlarını avtomatik həll edir, buna görə kod bir-birinə sıx bağlanmır və test etmək asanlaşır.',
+      reportLabel: 'Hesabat',
+      metrics: [
+        { label: 'Texniki bilik', value: 22, max: 25 },
+        { label: 'Kommunikasiya', value: 17, max: 20 },
+        { label: 'Problem həlli', value: 15, max: 20 },
+      ],
     },
     featuresSection: {
       eyebrow: 'Xüsusiyyətlər',
@@ -255,6 +295,7 @@ export const LANDING_CONTENT: Record<PublicLocale, LandingLocaleContent> = {
     nav: {
       mainAriaLabel: 'Main navigation',
       footerAriaLabel: 'Footer navigation',
+      languageSwitcherAriaLabel: 'Language selector',
       features: 'Features',
       tracks: 'Tracks',
       how: 'How it works',
@@ -266,6 +307,11 @@ export const LANDING_CONTENT: Record<PublicLocale, LandingLocaleContent> = {
       privacy: 'Privacy',
       terms: 'Terms',
       copyright: 'All rights reserved',
+      footerTagline:
+        'InterviewPilot AI — Voice AI interviewer, Live Coding, and CV-tailored technical interview preparation.',
+      footerResources: 'Resources',
+      footerLegal: 'Legal & Account',
+      footerTrackSuffix: 'Interview',
     },
     hero: {
       badge: 'Voice AI Interviewer · Live Coding · EN / AZ / RU',
@@ -275,6 +321,22 @@ export const LANDING_CONTENT: Record<PublicLocale, LandingLocaleContent> = {
       primaryCta: 'Start free practice',
       secondaryCta: 'Explore pricing',
       stackNote: 'Backend · Frontend · Fullstack · DevOps · System Design · HR',
+    },
+    heroPreview: {
+      title: 'Backend interview',
+      difficulty: 'Medium level',
+      status: 'Speaking',
+      interviewerLabel: 'Interviewer',
+      question: 'Can you explain how dependency injection works in Laravel, and why it matters?',
+      userLabel: 'You',
+      answer:
+        "The service container resolves a class's dependencies automatically, so code stays loosely coupled and easy to test.",
+      reportLabel: 'Report',
+      metrics: [
+        { label: 'Technical depth', value: 22, max: 25 },
+        { label: 'Communication', value: 17, max: 20 },
+        { label: 'Problem solving', value: 15, max: 20 },
+      ],
     },
     featuresSection: {
       eyebrow: 'Capabilities',
@@ -419,6 +481,7 @@ export const LANDING_CONTENT: Record<PublicLocale, LandingLocaleContent> = {
     nav: {
       mainAriaLabel: 'Основная навигация',
       footerAriaLabel: 'Нижнее меню',
+      languageSwitcherAriaLabel: 'Выбор языка',
       features: 'Возможности',
       tracks: 'Направления',
       how: 'Как это работает',
@@ -430,6 +493,11 @@ export const LANDING_CONTENT: Record<PublicLocale, LandingLocaleContent> = {
       privacy: 'Конфиденциальность',
       terms: 'Условия',
       copyright: 'Все права защищены',
+      footerTagline:
+        'InterviewPilot AI — Голосовой ИИ-интервьюер, Live Coding и подготовка к техническим собеседованиям по вашему CV.',
+      footerResources: 'Ресурсы',
+      footerLegal: 'Правовая информация',
+      footerTrackSuffix: 'Собеседование',
     },
     hero: {
       badge: 'Голосовой ИИ-интервьюер · Live Coding · RU / EN / AZ',
@@ -439,6 +507,22 @@ export const LANDING_CONTENT: Record<PublicLocale, LandingLocaleContent> = {
       primaryCta: 'Начать бесплатно',
       secondaryCta: 'Посмотреть тарифы',
       stackNote: 'Backend · Frontend · Fullstack · DevOps · System Design · HR',
+    },
+    heroPreview: {
+      title: 'Backend-собеседование',
+      difficulty: 'Уровень Medium',
+      status: 'Говорит',
+      interviewerLabel: 'Интервьюер',
+      question: 'Объясните, как работает dependency injection в Laravel и почему это важно?',
+      userLabel: 'Вы',
+      answer:
+        'Service container автоматически разрешает зависимости класса, благодаря чему код остаётся слабосвязанным и легко тестируется.',
+      reportLabel: 'Отчёт',
+      metrics: [
+        { label: 'Технические знания', value: 22, max: 25 },
+        { label: 'Коммуникация', value: 17, max: 20 },
+        { label: 'Решение задач', value: 15, max: 20 },
+      ],
     },
     featuresSection: {
       eyebrow: 'Возможности',
