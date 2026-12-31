@@ -7,6 +7,7 @@ import { transcribeAudio } from '../../api/speech'
 import { useBillingStatus } from '../../billing/queries'
 import { useAudioRecorder } from '../../hooks/useAudioRecorder'
 import { useSpeech } from '../../hooks/useSpeech'
+import { useAppTranslations } from '../../i18n/useAppTranslations'
 import { createEcho } from '../../lib/echo'
 import { getApiErrorMessage } from '../../lib/errors'
 import { toast } from '../../lib/toast'
@@ -64,6 +65,7 @@ const CODE_LANGUAGES = [
 export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { t } = useAppTranslations()
 
   const [messages, setMessages] = useState<ChatMessage[]>(seed.messages)
   const [currentQuestionId, setCurrentQuestionId] = useState<number | null>(seed.currentQuestionId)
@@ -140,7 +142,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
         return last?.role === 'user' && last.content === content ? prev.slice(0, -1) : prev
       })
       setInput((current) => (current.trim() ? current : content))
-      toast.error(getApiErrorMessage(error, 'Cavab göndərilə bilmədi. Yenidən cəhd et.'))
+      toast.error(getApiErrorMessage(error, t.interview.toastSendError))
     },
   })
 
@@ -153,7 +155,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
       setStreamingText('')
       streamSpeechRef.current = { buffer: '', streamedAny: false }
       stopSpeaking()
-      toast.error(getApiErrorMessage(error, 'AI cavabını davam etdirmək mümkün olmadı. Səhifəni yeniləyin.'))
+      toast.error(getApiErrorMessage(error, t.interview.toastResumeError))
     },
   })
 
@@ -167,7 +169,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
       navigate(`/interviews/${seed.interviewId}/report`)
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error, 'Müsahibəni bitirmək mümkün olmadı. Yenidən cəhd et.'))
+      toast.error(getApiErrorMessage(error, t.interview.toastCompleteError))
     },
   })
 
@@ -302,10 +304,10 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
           setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text))
         }
       } else {
-        toast.info('Səs tanınmadı. Yenidən cəhd et.')
+        toast.info(t.interview.toastSpeechUnrecognized)
       }
     } catch (error) {
-      toast.error(getApiErrorMessage(error, 'Səs mətnə çevrilə bilmədi. Cavabı yaza bilərsən.'))
+      toast.error(getApiErrorMessage(error, t.interview.toastTranscribeError))
     } finally {
       setIsTranscribing(false)
     }
@@ -321,7 +323,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
         },
       })
     } catch {
-      toast.error('Mikrofona çıxış mümkün olmadı. Brauzer icazəsini yoxla.')
+      toast.error(t.interview.toastMicError)
     }
   }
 
@@ -357,7 +359,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
       stopSpeaking()
       await startRecording()
     } catch {
-      toast.error('Mikrofona çıxış mümkün olmadı. Brauzer icazəsini yoxla.')
+      toast.error(t.interview.toastMicError)
     }
   }
 
@@ -372,7 +374,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
             </div>
             <div className="min-w-0">
               <h1 className="truncate font-display text-base font-semibold tracking-tight sm:text-lg">
-                {getTypeLabel(seed.type)} müsahibəsi
+                {t.interview.sessionTitle(getTypeLabel(seed.type))}
               </h1>
               <div className="mt-0.5 sm:mt-1">
                 <Badge>{getDifficultyLabel(seed.difficulty)}</Badge>
@@ -387,12 +389,12 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                 size="sm"
                 className="gap-1 px-2 text-xs"
                 onClick={toggleHandsFree}
-                aria-label="Hands-free səsli rejim"
+                aria-label={t.interview.handsFreeAria}
                 aria-pressed={handsFree}
-                title="Hands-free: AI bitirən kimi mikrofon avtomatik dinləyir və göndərir"
+                title={t.interview.handsFreeTitle}
               >
                 <Radio className="h-3.5 w-3.5" aria-hidden />
-                <span className="hidden sm:inline">Avto</span>
+                <span className="hidden sm:inline">{t.interview.handsFreeShort}</span>
               </Button>
             )}
             {canUseVoice && voiceEnabled && (
@@ -401,8 +403,8 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                 size="sm"
                 className="px-2 font-mono text-xs"
                 onClick={cycleVoiceSpeed}
-                aria-label="Danışıq sürəti"
-                title="AI danışıq sürətini dəyiş"
+                aria-label={t.interview.speechSpeedAria}
+                title={t.interview.speechSpeedTitle}
               >
                 {voiceSpeed}x
               </Button>
@@ -413,9 +415,9 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                 size="sm"
                 className="w-8 px-0"
                 onClick={toggleVoice}
-                aria-label="AI səsi"
+                aria-label={t.interview.aiVoiceToggleAria}
                 aria-pressed={voiceEnabled}
-                title={voiceEnabled ? 'AI səsini söndür' : 'AI səsini aç'}
+                title={voiceEnabled ? t.interview.aiVoiceMuteTitle : t.interview.aiVoiceUnmuteTitle}
               >
                 {voiceEnabled ? (
                   <Volume2 className="h-4 w-4" aria-hidden />
@@ -432,11 +434,11 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
               loading={completeMutation.isPending}
             >
               {completeMutation.isPending ? (
-                'Qiymətləndirilir...'
+                t.interview.evaluating
               ) : (
                 <>
-                  <span className="sm:hidden">Bitir</span>
-                  <span className="hidden sm:inline">Müsahibəni bitir</span>
+                  <span className="sm:hidden">{t.interview.finishShort}</span>
+                  <span className="hidden sm:inline">{t.interview.finishFull}</span>
                 </>
               )}
             </Button>
@@ -447,7 +449,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
           <div
             role="log"
             aria-live="polite"
-            aria-label="Müsahibə söhbəti"
+            aria-label={t.interview.conversationAria}
             className="flex flex-col gap-5 pb-4"
           >
             {messages.map((message, index) => (
@@ -469,7 +471,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
           <div className="mb-2 flex items-center justify-between gap-2">
             <div
               role="tablist"
-              aria-label="Cavab rejimi"
+              aria-label={t.interview.answerModeAria}
               className="inline-flex rounded-md border border-border p-0.5"
             >
               <button
@@ -483,7 +485,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                     : 'text-text-secondary hover:text-text-primary'
                 }`}
               >
-                Mətn
+                {t.interview.modeText}
               </button>
               <button
                 type="button"
@@ -497,13 +499,13 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                 }`}
               >
                 <Code2 className="h-3.5 w-3.5" aria-hidden />
-                Kod
+                {t.interview.modeCode}
               </button>
             </div>
 
             {composerMode === 'code' && (
               <select
-                aria-label="Proqramlaşdırma dili"
+                aria-label={t.interview.codeLanguageAria}
                 value={codeLang}
                 onChange={(event) => setCodeLang(event.target.value)}
                 className="rounded-md border border-border bg-surface px-2 py-1 font-mono text-xs text-text-primary"
@@ -520,27 +522,27 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
           {composerMode === 'code' ? (
             <div className="space-y-2">
               <textarea
-                aria-label="Kod redaktoru"
+                aria-label={t.interview.codeEditorAria}
                 rows={7}
                 spellCheck={false}
                 value={codeValue}
                 onChange={(event) => setCodeValue(event.target.value)}
                 onKeyDown={handleCodeKeyDown}
-                placeholder="// Kodunuzu bura yazın (Tab = 2 boşluq, Ctrl+Enter = göndər)..."
+                placeholder={t.interview.codePlaceholder}
                 className="w-full resize-y rounded-md border border-border bg-[#0e0f12] p-3 font-mono text-xs leading-relaxed text-[#ececee] placeholder:text-[#656a73] focus:border-accent focus:outline-none"
               />
               <div className="flex items-center justify-between gap-2">
                 <input
                   type="text"
-                  aria-label="Kod üçün qısa qeyd"
+                  aria-label={t.interview.codeNoteAria}
                   value={input}
                   onChange={(event) => setInput(event.target.value)}
-                  placeholder="İstəyə bağlı qısa izah..."
+                  placeholder={t.interview.codeNotePlaceholder}
                   className="min-w-0 flex-1 rounded-md border border-border bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none"
                 />
-                <Button onClick={handleSend} disabled={!canSend} aria-label="Kodu göndər">
+                <Button onClick={handleSend} disabled={!canSend} aria-label={t.interview.sendCode}>
                   <Send className="h-4 w-4" aria-hidden />
-                  <span>Kodu göndər</span>
+                  <span>{t.interview.sendCode}</span>
                 </Button>
               </div>
             </div>
@@ -559,12 +561,12 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                   <div className="flex h-[58px] items-center gap-4 rounded-md border border-danger/40 bg-surface px-4">
                     <Waveform stream={stream} />
                     <span className="shrink-0 font-mono text-xs text-text-secondary">
-                      {handsFree ? 'Dinləyir (Avto)' : 'Dinləyir'}
+                      {handsFree ? t.interview.listeningAuto : t.interview.listening}
                     </span>
                   </div>
                 ) : (
                   <Textarea
-                    aria-label="Cavabın"
+                    aria-label={t.interview.answerAria}
                     rows={2}
                     value={input}
                     disabled={isTranscribing}
@@ -572,10 +574,10 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                     onKeyDown={handleKeyDown}
                     placeholder={
                       isTranscribing
-                        ? 'Mətnə çevrilir...'
+                        ? t.interview.transcribingPlaceholder
                         : canUseVoice
-                          ? 'Cavabını yaz və ya mikrofonla danış...'
-                          : 'Cavabını yaz...'
+                          ? t.interview.textVoicePlaceholder
+                          : t.interview.textOnlyPlaceholder
                     }
                   />
                 )}
@@ -584,27 +586,23 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
               <Button
                 onClick={handleSend}
                 disabled={!canSend}
-                aria-label="Göndər"
+                aria-label={t.interview.send}
                 className="w-10 px-0 sm:w-auto sm:px-4"
               >
                 <Send className="h-4 w-4" aria-hidden />
-                <span className="hidden sm:inline">Göndər</span>
+                <span className="hidden sm:inline">{t.interview.send}</span>
               </Button>
             </div>
           )}
 
           <p className="mt-2 hidden text-xs text-text-secondary sm:block">
-            {composerMode === 'code'
-              ? 'Tab boşluq artırır · Ctrl+Enter kodu göndərir'
-              : 'Enter göndərir · Shift+Enter yeni sətir'}
+            {composerMode === 'code' ? t.interview.codeShortcutHint : t.interview.textShortcutHint}
           </p>
         </div>
 
-        <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} title="Müsahibəni bitirmək?">
+        <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} title={t.interview.finishModalTitle}>
           <p className="text-sm leading-relaxed text-text-secondary">
-            {answeredCount === 0
-              ? 'Hələ heç bir suala cavab verməmisən, ona görə hesabat mənalı olmaya bilər.'
-              : 'AI cavablarını qiymətləndirib hesabat hazırlayacaq. Bu bir neçə saniyə çəkə bilər.'}
+            {answeredCount === 0 ? t.interview.finishModalNoAnswers : t.interview.finishModalDefault}
           </p>
           <div className="mt-6 flex justify-end gap-2">
             <Button
@@ -612,10 +610,10 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
               onClick={() => setConfirmOpen(false)}
               disabled={completeMutation.isPending}
             >
-              Davam et
+              {t.common.continue}
             </Button>
             <Button onClick={() => completeMutation.mutate()} loading={completeMutation.isPending}>
-              Bitir və hesabat al
+              {t.interview.finishModalConfirm}
             </Button>
           </div>
         </Modal>

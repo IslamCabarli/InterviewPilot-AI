@@ -1,13 +1,16 @@
 import { ArrowUpRight, Plus } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
+import { useAppTranslations } from '../../i18n/useAppTranslations'
 import { cn } from '../../lib/cn'
 import { GITHUB_URL } from '../../lib/links'
 import Logo from '../Logo'
 import { buttonStyles } from '../ui/buttonStyles'
-import { navItems } from './navItems'
+import { getNavItems } from './navItems'
 
 export default function Sidebar() {
   const { pathname } = useLocation()
+  const { t } = useAppTranslations()
+  const navItems = getNavItems(t)
 
   return (
     <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-surface md:flex">
@@ -19,12 +22,12 @@ export default function Sidebar() {
         <div className="px-3 pt-4">
           <Link to="/interview" className={buttonStyles({ className: 'w-full' })}>
             <Plus className="h-4 w-4" aria-hidden />
-            Yeni müsahibə
+            {t.nav.newInterview}
           </Link>
         </div>
       )}
 
-      <nav aria-label="Əsas naviqasiya" className="mt-4 flex-1 px-3">
+      <nav aria-label={t.nav.mainAriaLabel} className="mt-4 flex-1 px-3">
         <ul className="space-y-1">
           {navItems.map((item) => {
             const active = item.matches(pathname)
@@ -68,7 +71,7 @@ export default function Sidebar() {
           GitHub
           <ArrowUpRight className="h-3 w-3" aria-hidden />
         </a>
-        <p className="mt-1 font-mono text-[11px] text-text-secondary">Açıq mənbə · MIT</p>
+        <p className="mt-1 font-mono text-[11px] text-text-secondary">{t.common.openSourceMit}</p>
       </div>
     </aside>
   )

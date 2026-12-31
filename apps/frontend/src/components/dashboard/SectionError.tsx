@@ -1,4 +1,5 @@
 import { AlertCircle } from 'lucide-react'
+import { useAppTranslations } from '../../i18n/useAppTranslations'
 import { Button, Card } from '../ui'
 
 interface SectionErrorProps {
@@ -8,6 +9,7 @@ interface SectionErrorProps {
 }
 
 export default function SectionError({ message, onRetry, retrying }: SectionErrorProps) {
+  const { t } = useAppTranslations()
   return (
     <Card role="alert" className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex items-center gap-3">
@@ -15,7 +17,7 @@ export default function SectionError({ message, onRetry, retrying }: SectionErro
         <p className="text-sm">{message}</p>
       </div>
       <Button variant="secondary" size="sm" onClick={onRetry} loading={retrying}>
-        Yenidən yoxla
+        {t.common.retry}
       </Button>
     </Card>
   )

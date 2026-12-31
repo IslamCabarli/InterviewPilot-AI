@@ -1,14 +1,16 @@
 import type { Badge } from '../../api/gamification'
+import { useAppTranslations } from '../../i18n/useAppTranslations'
 import BadgeCard from '../BadgeCard'
 import { Card, Eyebrow } from '../ui'
 
 export default function BadgesCard({ badges }: { badges: Badge[] }) {
+  const { t } = useAppTranslations()
   const unlocked = badges.filter((badge) => badge.unlocked).length
 
   return (
     <Card>
       <div className="flex items-baseline justify-between">
-        <Eyebrow>Nailiyyətlər</Eyebrow>
+        <Eyebrow>{t.dashboard.achievements}</Eyebrow>
         <span className="font-mono text-xs text-text-secondary">
           {unlocked}/{badges.length}
         </span>

@@ -1,4 +1,5 @@
 import { Loader2, Mic, Square } from 'lucide-react'
+import { useAppTranslations } from '../i18n/useAppTranslations'
 import { cn } from '../lib/cn'
 
 interface MicButtonProps {
@@ -8,11 +9,12 @@ interface MicButtonProps {
 }
 
 export default function MicButton({ isRecording, isProcessing, onClick }: MicButtonProps) {
+  const { t } = useAppTranslations()
   const label = isRecording
-    ? 'Yazını dayandır'
+    ? t.interview.micStop
     : isProcessing
-      ? 'Mətnə çevrilir'
-      : 'Mikrofonla danış'
+      ? t.interview.micProcessing
+      : t.interview.micSpeak
 
   return (
     <button

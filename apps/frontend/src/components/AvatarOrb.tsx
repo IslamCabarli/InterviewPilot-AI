@@ -1,4 +1,5 @@
 import { motion, type Transition } from 'framer-motion'
+import { useAppTranslations } from '../i18n/useAppTranslations'
 import { cn } from '../lib/cn'
 
 export type AvatarState = 'idle' | 'speaking' | 'listening' | 'thinking'
@@ -7,13 +8,6 @@ type AvatarSize = 'sm' | 'md' | 'lg'
 interface AvatarOrbProps {
   state: AvatarState
   size?: AvatarSize
-}
-
-const labels: Record<AvatarState, string> = {
-  idle: 'Gözləyir',
-  speaking: 'Danışır',
-  listening: 'Dinləyir',
-  thinking: 'Düşünür',
 }
 
 const sizes: Record<AvatarSize, { box: string; orb: string }> = {
@@ -44,6 +38,8 @@ const transitions: Record<AvatarState, Transition> = {
 }
 
 export default function AvatarOrb({ state, size = 'md' }: AvatarOrbProps) {
+  const { t } = useAppTranslations()
+
   return (
     <div className={cn('flex flex-col items-center', size === 'sm' ? 'gap-0.5' : 'gap-2')}>
       <div className={cn('relative flex items-center justify-center', sizes[size].box)}>
@@ -71,7 +67,7 @@ export default function AvatarOrb({ state, size = 'md' }: AvatarOrbProps) {
           size === 'sm' ? 'text-[10px]' : 'text-[11px]',
         )}
       >
-        {labels[state]}
+        {t.interview.avatarStates[state]}
       </p>
     </div>
   )

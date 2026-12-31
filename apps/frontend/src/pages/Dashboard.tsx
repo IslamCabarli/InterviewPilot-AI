@@ -16,11 +16,13 @@ import StatCard from '../components/dashboard/StatCard'
 import { PageContainer, PageHeader } from '../components/shell/Page'
 import { Card, EmptyState } from '../components/ui'
 import { buttonStyles } from '../components/ui/buttonStyles'
+import { useAppTranslations } from '../i18n/useAppTranslations'
 const WeeklyProgressChart = lazy(() => import('../components/dashboard/WeeklyProgressChart'))
 const SkillRadarChart = lazy(() => import('../components/dashboard/SkillRadarChart'))
 
 export default function Dashboard() {
   const { user } = useAuth()
+  const { t } = useAppTranslations()
 
   const stats = useQuery({ queryKey: ['dashboard-stats'], queryFn: getDashboardStats })
   const gamification = useQuery({ queryKey: ['gamification-stats'], queryFn: getGamificationStats })
@@ -44,10 +46,8 @@ export default function Dashboard() {
   return (
     <PageContainer>
       <PageHeader
-        title={firstName ? `Salam, ${firstName}` : 'Salam'}
-        description={
-          streak > 0 ? `${streak} gündür ardıcıl təcrübə edirsən. Belə davam et.` : 'Bugünkü tərəqqinə nəzər sal.'
-        }
+        title={t.dashboard.greeting(firstName)}
+        description={streak > 0 ? t.dashboard.streakSubtitle(streak) : t.dashboard.defaultSubtitle}
         actions={levelProgress}
       />
 
@@ -61,17 +61,17 @@ export default function Dashboard() {
           </>
         ) : stats.isError ? (
           <SectionError
-            message="Statistikanı yükləmək mümkün olmadı."
+            message={t.dashboard.statsError}
             onRetry={() => void stats.refetch()}
             retrying={stats.isFetching}
           />
         ) : (
           <>
-            <section aria-label="Statistika" className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              <StatCard label="Bugünkü təcrübə" value={stats.data.todayPractice} />
-              <StatCard label="Ortalama bal" value={stats.data.averageScore} unit="/100" />
-              <StatCard label="Tamamlanmış" value={stats.data.completedInterviews} />
-              <StatCard label="Seriya" value={stats.data.weeklyStreak} unit="gün" />
+            <section aria-label={t.dashboard.statsAriaLabel} className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              <StatCard label={t.dashboard.todayPractice} value={stats.data.todayPractice} />
+              <StatCard label={t.dashboard.averageScore} value={stats.data.averageScore} unit="/100" />
+              <StatCard label={t.dashboard.completed} value={stats.data.completedInterviews} />
+              <StatCard label={t.dashboard.streak} value={stats.data.weeklyStreak} unit={t.dashboard.dayUnit} />
             </section>
 
             {hasData ? (
@@ -85,11 +85,11 @@ export default function Dashboard() {
               <Card>
                 <EmptyState
                   icon={Mic}
-                  title="Hələ müsahibə keçirməmisən"
-                  description="İlk müsahibəni tamamla: statistikan, bal qrafikin və bacarıq xəritən burada görünəcək."
+                  title={t.dashboard.emptyTitle}
+                  description={t.dashboard.emptyDescription}
                   action={
                     <Link to="/interview" className={buttonStyles()}>
-                      İlk müsahibəni başlat
+                      {t.dashboard.emptyCta}
                     </Link>
                   }
                 />
@@ -100,7 +100,7 @@ export default function Dashboard() {
                 <RecentSkeleton />
               ) : recent.isError ? (
                 <SectionError
-                  message="Son müsahibələri yükləmək mümkün olmadı."
+                  message={t.dashboard.recentError}
                   onRetry={() => void recent.refetch()}
                   retrying={recent.isFetching}
                 />
@@ -114,7 +114,7 @@ export default function Dashboard() {
           <BadgesSkeleton />
         ) : gamification.isError ? (
           <SectionError
-            message="Nailiyyətləri yükləmək mümkün olmadı."
+            message={t.dashboard.badgesError}
             onRetry={() => void gamification.refetch()}
             retrying={gamification.isFetching}
           />

@@ -5,10 +5,12 @@ import { useBillingStatus } from '../billing/queries'
 import { PageContainer } from '../components/shell/Page'
 import { Card } from '../components/ui'
 import { buttonStyles } from '../components/ui/buttonStyles'
+import { useAppTranslations } from '../i18n/useAppTranslations'
 
 const SLOW_AFTER_MS = 30_000
 
 export default function BillingSuccess() {
+  const { t } = useAppTranslations()
   const { data } = useBillingStatus({ pollUntilPaid: true })
   const [slow, setSlow] = useState(false)
 
@@ -32,17 +34,15 @@ export default function BillingSuccess() {
               <Check className="h-6 w-6" aria-hidden />
             </span>
             <h1 className="mt-4 font-display text-2xl font-semibold tracking-tight">
-              You are now on Pro
+              {t.billing.successTitle}
             </h1>
-            <p className="mt-2 text-sm text-text-secondary">
-              Your payment went through. All Pro features are unlocked.
-            </p>
+            <p className="mt-2 text-sm text-text-secondary">{t.billing.successDescription}</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link to="/interview" className={buttonStyles()}>
-                Start an interview
+                {t.billing.successStartInterview}
               </Link>
               <Link to="/billing" className={buttonStyles({ variant: 'secondary' })}>
-                View billing
+                {t.billing.successViewBilling}
               </Link>
             </div>
           </>
@@ -50,12 +50,10 @@ export default function BillingSuccess() {
           <div role="status">
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-text-secondary" aria-hidden />
             <h1 className="mt-4 font-display text-2xl font-semibold tracking-tight">
-              Confirming your payment…
+              {t.billing.confirmingTitle}
             </h1>
             <p className="mt-2 text-sm text-text-secondary">
-              {slow
-                ? 'This is taking longer than usual. You can leave this page: Pro unlocks automatically as soon as the payment is confirmed.'
-                : 'This usually takes a few seconds.'}
+              {slow ? t.billing.confirmingSlow : t.billing.confirmingFast}
             </p>
           </div>
         )}

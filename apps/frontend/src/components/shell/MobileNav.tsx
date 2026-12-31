@@ -1,13 +1,16 @@
 import { Link, useLocation } from 'react-router'
+import { useAppTranslations } from '../../i18n/useAppTranslations'
 import { cn } from '../../lib/cn'
-import { navItems } from './navItems'
+import { getNavItems } from './navItems'
 
 export default function MobileNav() {
   const { pathname } = useLocation()
+  const { t } = useAppTranslations()
+  const navItems = getNavItems(t)
 
   return (
     <nav
-      aria-label="Mobil naviqasiya"
+      aria-label={t.nav.mobileAriaLabel}
       className="shrink-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="grid grid-cols-5">

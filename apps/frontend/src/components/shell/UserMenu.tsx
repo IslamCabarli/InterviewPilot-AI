@@ -3,6 +3,7 @@ import { LogOut, Settings, User } from 'lucide-react'
 import { Link } from 'react-router'
 import { useLogout } from '../../auth/queries'
 import { useAuth } from '../../auth/useAuth'
+import { useAppTranslations } from '../../i18n/useAppTranslations'
 import { cn } from '../../lib/cn'
 import { getInitials } from '../../lib/initials'
 import { ThemeToggle } from '../ui'
@@ -15,6 +16,7 @@ const itemStyles = cn(
 
 export default function UserMenu() {
   const { user } = useAuth()
+  const { t } = useAppTranslations()
   const logout = useLogout()
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -51,14 +53,14 @@ export default function UserMenu() {
     }
   }, [open])
 
-  const name = user?.name ?? 'İstifadəçi'
+  const name = user?.name ?? t.nav.defaultUser
 
   return (
     <div ref={rootRef} className="relative">
       <button
         ref={triggerRef}
         type="button"
-        aria-label="Hesab menyusu"
+        aria-label={t.nav.accountMenuLabel}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((value) => !value)}
@@ -84,16 +86,16 @@ export default function UserMenu() {
           <div className="py-1">
             <Link to="/profile" onClick={() => setOpen(false)} className={itemStyles}>
               <User className="h-4 w-4 text-text-secondary" aria-hidden />
-              Profil
+              {t.nav.profile}
             </Link>
             <Link to="/settings" onClick={() => setOpen(false)} className={itemStyles}>
               <Settings className="h-4 w-4 text-text-secondary" aria-hidden />
-              Tənzimləmələr
+              {t.nav.settings}
             </Link>
           </div>
 
           <div className="flex items-center justify-between border-t border-border px-3 py-2 sm:hidden">
-            <span className="text-sm text-text-secondary">Tema</span>
+            <span className="text-sm text-text-secondary">{t.common.theme}</span>
             <ThemeToggle />
           </div>
 
@@ -108,7 +110,7 @@ export default function UserMenu() {
               className={itemStyles}
             >
               <LogOut className="h-4 w-4 text-text-secondary" aria-hidden />
-              Çıxış
+              {t.nav.logout}
             </button>
           </div>
         </div>

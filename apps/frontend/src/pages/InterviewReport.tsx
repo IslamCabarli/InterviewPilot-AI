@@ -32,16 +32,10 @@ import { buttonStyles } from '../components/ui/buttonStyles'
 import { cn } from '../lib/cn'
 import { getSiteUrl } from '../lib/seo'
 import { toast } from '../lib/toast'
+import { useAppTranslations } from '../i18n/useAppTranslations'
+import type { AppTranslations } from '../i18n/appTranslations'
 
 type ReportData = Awaited<ReturnType<typeof getInterviewReport>>
-
-const scoreLabels: Record<string, { label: string; max: number }> = {
-  technical: { label: 'Texniki bilik', max: 25 },
-  communication: { label: 'Kommunikasiya', max: 20 },
-  confidence: { label: 'Özünəinam', max: 15 },
-  problem_solving: { label: 'Problem həlli', max: 20 },
-  best_practices: { label: 'Best practices', max: 20 },
-}
 
 const languageLabels: Record<string, string> = {
   az: 'Azərbaycan',
@@ -49,11 +43,11 @@ const languageLabels: Record<string, string> = {
   ru: 'Русский',
 }
 
-function getVerdict(score: number): { label: string; tone: ScoreTone } {
-  if (score >= 85) return { label: 'Əla nəticə', tone: 'positive' }
-  if (score >= 70) return { label: 'Yaxşı nəticə', tone: 'positive' }
-  if (score >= 50) return { label: 'Orta nəticə', tone: 'accent' }
-  return { label: 'İnkişaf etməlisən', tone: 'danger' }
+function getVerdict(score: number, t: AppTranslations): { label: string; tone: ScoreTone } {
+  if (score >= 85) return { label: t.report.verdictExcellent, tone: 'positive' }
+  if (score >= 70) return { label: t.report.verdictGood, tone: 'positive' }
+  if (score >= 50) return { label: t.report.verdictAverage, tone: 'accent' }
+  return { label: t.report.verdictNeedsWork, tone: 'danger' }
 }
 
 function ShareReportCard({
@@ -67,6 +61,7 @@ function ShareReportCard({
   score: number | null
   typeLabel: string
 }) {
+  const { t } = useAppTranslations()
   const queryClient = useQueryClient()
   const [token, setToken] = useState<string | null>(initialToken ?? null)
   const [busy, setBusy] = useState(false)
@@ -78,8 +73,8 @@ function ShareReportCard({
     : null
   const xShareText =
     score !== null
-      ? `InterviewPilot AI ilə ${typeLabel} texniki müsahibəsində ${score}/100 bal topladım!`
-      : `InterviewPilot AI ilə ${typeLabel} texniki müsahibəsini tamamladım!`
+      ? t.report.shareXTextWithScore(typeLabel, score)
+      : t.report.shareXTextNoScore(typeLabel)
   const xUrl = shareUrl
     ? `https://twitter.com/intent/tweet?text=${encodeURIComponent(xShareText)}&url=${encodeURIComponent(shareUrl)}`
     : null
@@ -90,9 +85,9 @@ function ShareReportCard({
       const res = await enableReportShare(interviewId)
       setToken(res.share_token)
       void queryClient.invalidateQueries({ queryKey: ['interview-report', String(interviewId)] })
-      toast.success('Açıq paylaşım linki və LinkedIn kartı yaradıldı!')
+      toast.success(t.report.shareToastCreated)
     } catch {
-      toast.error('Paylaşım linki yaradıla bilmədi.')
+      toast.error(t.report.shareToastCreateError)
     } finally {
       setBusy(false)
     }
@@ -104,9 +99,9 @@ function ShareReportCard({
       await disableReportShare(interviewId)
       setToken(null)
       void queryClient.invalidateQueries({ queryKey: ['interview-report', String(interviewId)] })
-      toast.success('Açıq paylaşım linki deaktiv edildi.')
+      toast.success(t.report.shareToastRevoked)
     } catch {
-      toast.error('Paylaşımı dayandırmaq mümkün olmadı.')
+      toast.error(t.report.shareToastRevokeError)
     } finally {
       setBusy(false)
     }
@@ -117,10 +112,10 @@ function ShareReportCard({
     try {
       await navigator.clipboard.writeText(shareUrl)
       setCopied(true)
-      toast.success('Link kopyalandı!')
+      toast.success(t.report.shareToastCopied)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      toast.error('Linki kopyalamaq mümkün olmadı.')
+      toast.error(t.report.shareToastCopyError)
     }
   }
 
@@ -130,19 +125,17 @@ function ShareReportCard({
         <div className="max-w-xl">
           <div className="flex items-center gap-2">
             <Share2 className="h-4 w-4 text-accent" aria-hidden />
-            <Eyebrow>LinkedIn & Sertifikat Paylaşımı</Eyebrow>
+            <Eyebrow>{t.report.shareEyebrow}</Eyebrow>
           </div>
           <p className="mt-2 text-sm leading-relaxed text-text-secondary">
-            {shareUrl
-              ? 'Açıq sertifikat linkin aktivdir. LinkedIn-də paylaşdıqda balın və kateqoriya qrafikin olan rəsmi kart avtomatik göstərilir (cavabların və CV-n məxfi qalır).'
-              : 'Nəticəni LinkedIn və ya CV-ndə paylaşmaq üçün dinamik nəticə kartı olan açıq sertifikat linki yarat (şəxsi cavab mətnlərin gizli saxlanılır).'}
+            {shareUrl ? t.report.shareActiveDescription : t.report.shareInactiveDescription}
           </p>
         </div>
 
         {!shareUrl && (
           <Button size="sm" onClick={handleEnable} disabled={busy}>
             <Share2 className="h-4 w-4" aria-hidden />
-            {busy ? 'Yaradılır...' : 'Paylaşım linki yarat'}
+            {busy ? t.report.shareCreating : t.report.shareCreateButton}
           </Button>
         )}
       </div>
@@ -153,13 +146,13 @@ function ShareReportCard({
             <input
               type="text"
               readOnly
-              aria-label="Paylaşım linki"
+              aria-label={t.report.shareLinkAria}
               value={shareUrl}
               className="min-w-0 flex-1 rounded-md border border-border bg-surface-muted px-3 py-1.5 font-mono text-xs text-text-primary"
             />
             <Button variant="secondary" size="sm" onClick={handleCopy}>
               {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
-              {copied ? 'Kopyalandı' : 'Kopyala'}
+              {copied ? t.report.shareCopied : t.report.shareCopy}
             </Button>
           </div>
 
@@ -172,7 +165,7 @@ function ShareReportCard({
                   rel="noopener noreferrer"
                   className={buttonStyles({ size: 'sm' })}
                 >
-                  LinkedIn-də paylaş
+                  {t.report.shareLinkedIn}
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                 </a>
               )}
@@ -183,7 +176,7 @@ function ShareReportCard({
                   rel="noopener noreferrer"
                   className={buttonStyles({ variant: 'secondary', size: 'sm' })}
                 >
-                  X-də paylaş
+                  {t.report.shareX}
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                 </a>
               )}
@@ -192,13 +185,13 @@ function ShareReportCard({
                 target="_blank"
                 className={buttonStyles({ variant: 'ghost', size: 'sm' })}
               >
-                Sertifikata bax
+                {t.report.shareViewCertificate}
               </Link>
             </div>
 
             <Button variant="ghost" size="sm" onClick={handleDisable} disabled={busy}>
               <Link2Off className="h-4 w-4" aria-hidden />
-              Paylaşımı dayandır
+              {t.report.shareRevoke}
             </Button>
           </div>
         </div>
@@ -208,13 +201,14 @@ function ShareReportCard({
 }
 
 function QuestionFeedbackSection({ items }: { items: QuestionFeedbackItem[] }) {
+  const { t } = useAppTranslations()
   if (items.length === 0) return null
 
   return (
     <section className="space-y-4">
       <div className="flex items-center gap-2">
         <MessageSquareText className="h-4 w-4 text-accent" aria-hidden />
-        <Eyebrow>Sual-sual detallı təhlil</Eyebrow>
+        <Eyebrow>{t.report.questionAnalysis}</Eyebrow>
       </div>
 
       <div className="space-y-4">
@@ -227,7 +221,7 @@ function QuestionFeedbackSection({ items }: { items: QuestionFeedbackItem[] }) {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <span className="font-mono text-xs text-text-secondary">
-                    Sual #{item.order ?? index + 1}
+                    {t.report.questionNumber(item.order ?? index + 1)}
                   </span>
                   <h3 className="mt-1 text-sm font-semibold leading-snug text-text-primary">
                     {item.question}
@@ -238,7 +232,7 @@ function QuestionFeedbackSection({ items }: { items: QuestionFeedbackItem[] }) {
 
               <div className="rounded-md border border-border bg-surface-muted/60 px-4 py-3">
                 <p className="text-[11px] font-medium uppercase tracking-wide text-text-secondary">
-                  Sənin cavabın
+                  {t.report.yourAnswer}
                 </p>
                 <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-text-primary">
                   {item.answer}
@@ -247,7 +241,7 @@ function QuestionFeedbackSection({ items }: { items: QuestionFeedbackItem[] }) {
 
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-wide text-text-secondary">
-                  Təhlil
+                  {t.report.feedback}
                 </p>
                 <p className="mt-1 text-sm leading-relaxed text-text-secondary">{item.feedback}</p>
               </div>
@@ -256,7 +250,7 @@ function QuestionFeedbackSection({ items }: { items: QuestionFeedbackItem[] }) {
                 <div className="rounded-md border border-positive/30 bg-positive/5 px-4 py-3">
                   <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-positive">
                     <Lightbulb className="h-3.5 w-3.5" aria-hidden />
-                    İdeal cavab nümunəsi
+                    {t.report.idealAnswer}
                   </div>
                   <p className="mt-1.5 text-sm leading-relaxed text-text-primary">
                     {item.ideal_answer}
@@ -310,8 +304,9 @@ function PointList({
 }
 
 function ReportSkeleton() {
+  const { t } = useAppTranslations()
   return (
-    <div role="status" aria-label="Hesabat yüklənir" className="mt-6 space-y-6">
+    <div role="status" aria-label={t.report.loadingAria} className="mt-6 space-y-6">
       <Skeleton className="h-8 w-56" />
       <Skeleton className="h-52 w-full" />
       <Skeleton className="h-48 w-full" />
@@ -324,21 +319,23 @@ function ReportSkeleton() {
 }
 
 function ReportMissing() {
+  const { t } = useAppTranslations()
   return (
     <Card className="mt-6 py-12 text-center">
-      <p className="text-sm text-text-secondary">Hesabat tapılmadı.</p>
+      <p className="text-sm text-text-secondary">{t.report.missingText}</p>
       <Link to="/dashboard" className={buttonStyles({ variant: 'secondary', className: 'mt-4' })}>
-        Dashboard-a qayıt
+        {t.report.backToDashboard}
       </Link>
     </Card>
   )
 }
 
 function ReportContent({ data }: { data: ReportData }) {
+  const { t } = useAppTranslations()
   const { interview, report } = data
   const score = interview.overall_score
   const breakdown = interview.score_breakdown
-  const verdict = score === null ? null : getVerdict(score)
+  const verdict = score === null ? null : getVerdict(score, t)
   const questionFeedback = report.question_feedback ?? []
   const typeLabel = getTypeLabel(interview.type)
 
@@ -346,7 +343,7 @@ function ReportContent({ data }: { data: ReportData }) {
     <div className="mt-6 space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl font-semibold tracking-tight">Müsahibə hesabatı</h1>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">{t.report.title}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Badge>{typeLabel}</Badge>
             <Badge>{getDifficultyLabel(interview.difficulty)}</Badge>
@@ -363,7 +360,7 @@ function ReportContent({ data }: { data: ReportData }) {
           onClick={() => window.print()}
         >
           <Download className="h-4 w-4" aria-hidden />
-          PDF yüklə
+          {t.report.downloadPdf}
         </Button>
       </div>
 
@@ -372,7 +369,7 @@ function ReportContent({ data }: { data: ReportData }) {
           <>
             <ScoreRing score={score} tone={verdict.tone} />
             <div>
-              <Eyebrow>Ümumi nəticə</Eyebrow>
+              <Eyebrow>{t.report.overallResult}</Eyebrow>
               <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight">
                 {verdict.label}
               </h2>
@@ -381,14 +378,12 @@ function ReportContent({ data }: { data: ReportData }) {
           </>
         ) : (
           <div>
-            <Eyebrow>Ümumi nəticə</Eyebrow>
+            <Eyebrow>{t.report.overallResult}</Eyebrow>
             <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight">
-              Qiymətləndirmə tamamlanmadı
+              {t.report.evaluationIncomplete}
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-text-secondary">{report.summary}</p>
-            <p className="mt-2 text-sm text-text-secondary">
-              AI bu müsahibə üçün bal hesablaya bilmədi. Yenidən müsahibə keçməyi sına.
-            </p>
+            <p className="mt-2 text-sm text-text-secondary">{t.report.evaluationIncompleteHint}</p>
           </div>
         )}
       </Card>
@@ -402,14 +397,14 @@ function ReportContent({ data }: { data: ReportData }) {
 
       {breakdown && (
         <Card className="p-8 print:break-inside-avoid">
-          <Eyebrow>Bal bölgüsü</Eyebrow>
+          <Eyebrow>{t.report.scoreBreakdown}</Eyebrow>
           <div className="mt-6 space-y-5">
             {Object.entries(breakdown).map(([key, value], index) => (
               <ScoreBar
                 key={key}
-                label={scoreLabels[key]?.label ?? key}
+                label={t.report.scoreLabels[key]?.label ?? key}
                 value={value}
-                max={scoreLabels[key]?.max ?? 25}
+                max={t.report.scoreLabels[key]?.max ?? 25}
                 delay={0.15 + index * 0.08}
               />
             ))}
@@ -419,20 +414,20 @@ function ReportContent({ data }: { data: ReportData }) {
 
       <div className="grid gap-4 md:grid-cols-2">
         <PointList
-          title="Güclü tərəflər"
+          title={t.report.strongPoints}
           icon={CheckCircle2}
           iconClass="text-positive"
           dotClass="bg-positive"
           items={report.strong_points}
-          emptyText="Qeyd olunmayıb."
+          emptyText={t.report.emptyPoints}
         />
         <PointList
-          title="İnkişaf nöqtələri"
+          title={t.report.weakPoints}
           icon={Target}
           iconClass="text-danger"
           dotClass="bg-danger"
           items={report.weak_points}
-          emptyText="Qeyd olunmayıb."
+          emptyText={t.report.emptyPoints}
         />
       </div>
 
@@ -440,7 +435,7 @@ function ReportContent({ data }: { data: ReportData }) {
         <Card className="p-8 print:break-inside-avoid">
           <div className="flex items-center gap-2">
             <BookOpen className="h-4 w-4 text-accent" aria-hidden />
-            <Eyebrow>Öyrənməli mövzular</Eyebrow>
+            <Eyebrow>{t.report.recommendedTopics}</Eyebrow>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             {report.recommended_topics.map((topic, index) => (
@@ -456,11 +451,11 @@ function ReportContent({ data }: { data: ReportData }) {
 
       <div className="flex flex-wrap items-center gap-3 pt-2 print:hidden">
         <Link to="/interview" className={buttonStyles({ size: 'lg' })}>
-          Yeni müsahibə başlat
+          {t.report.startNewInterview}
           <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
         <Link to="/dashboard" className={buttonStyles({ variant: 'secondary', size: 'lg' })}>
-          Dashboard
+          {t.common.dashboard}
         </Link>
       </div>
     </div>
@@ -469,6 +464,7 @@ function ReportContent({ data }: { data: ReportData }) {
 
 export default function InterviewReport() {
   const { id } = useParams()
+  const { t } = useAppTranslations()
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['interview-report', id],
@@ -484,7 +480,7 @@ export default function InterviewReport() {
           className={buttonStyles({ variant: 'ghost', size: 'sm', className: '-ml-3 print:hidden' })}
         >
           <ArrowLeft className="h-4 w-4" aria-hidden />
-          Dashboard
+          {t.common.dashboard}
         </Link>
 
         {isLoading && <ReportSkeleton />}

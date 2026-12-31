@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion'
+import { useAppTranslations } from '../../i18n/useAppTranslations'
 import { Skeleton } from '../ui'
 
 interface LevelProgressProps {
@@ -8,14 +9,15 @@ interface LevelProgressProps {
 }
 
 export function LevelProgress({ level, xpIntoLevel, xpForNextLevel }: LevelProgressProps) {
+  const { t } = useAppTranslations()
   const ratio = xpForNextLevel > 0 ? Math.min(xpIntoLevel / xpForNextLevel, 1) : 0
 
   return (
     <div className="w-40 sm:text-right">
-      <p className="font-mono text-lg font-medium leading-none">{`Səviyyə ${level}`}</p>
+      <p className="font-mono text-lg font-medium leading-none">{t.dashboard.level(level)}</p>
       <div
         role="progressbar"
-        aria-label="Növbəti səviyyəyə irəliləyiş"
+        aria-label={t.dashboard.levelProgressAria}
         aria-valuemin={0}
         aria-valuemax={xpForNextLevel}
         aria-valuenow={xpIntoLevel}
@@ -36,8 +38,9 @@ export function LevelProgress({ level, xpIntoLevel, xpForNextLevel }: LevelProgr
 }
 
 export function LevelProgressSkeleton() {
+  const { t } = useAppTranslations()
   return (
-    <div role="status" aria-label="Səviyyə yüklənir" className="w-40 space-y-2 sm:ml-auto">
+    <div role="status" aria-label={t.dashboard.levelLoadingAria} className="w-40 space-y-2 sm:ml-auto">
       <Skeleton className="h-5 w-28 sm:ml-auto" />
       <Skeleton className="h-1 w-full" />
       <Skeleton className="h-3 w-20 sm:ml-auto" />

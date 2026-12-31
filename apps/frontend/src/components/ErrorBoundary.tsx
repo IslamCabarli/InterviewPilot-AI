@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { AlertTriangle } from 'lucide-react'
+import { APP_TRANSLATIONS } from '../i18n/appTranslations'
+import { useLocaleStore } from '../i18n/localeStore'
 import { cn } from '../lib/cn'
 import { buttonStyles } from './ui/buttonStyles'
 
@@ -37,6 +39,7 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
 
     const { variant = 'page' } = this.props
     const Heading = variant === 'page' ? 'h1' : 'h2'
+    const copy = APP_TRANSLATIONS[useLocaleStore.getState().locale].errorBoundary
 
     return (
       <div
@@ -49,20 +52,20 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
         <div className="flex h-10 w-10 items-center justify-center rounded-md border border-border bg-surface-muted text-danger">
           <AlertTriangle className="h-5 w-5" aria-hidden />
         </div>
-        <p className="mt-5 font-mono text-sm text-text-secondary">Xəta</p>
+        <p className="mt-5 font-mono text-sm text-text-secondary">{copy.badge}</p>
         <Heading className="mt-2 font-display text-2xl font-semibold tracking-tight">
-          Nəsə düzgün getmədi
+          {copy.title}
         </Heading>
         <p className="mt-2 max-w-sm text-sm leading-relaxed text-text-secondary">
-          Gözlənilməz xəta baş verdi. Səhifəni yeniləməyi sına, problem davam edərsə GitHub-da bildir.
+          {copy.description}
         </p>
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <button type="button" onClick={() => window.location.reload()} className={buttonStyles()}>
-            Səhifəni yenilə
+            {copy.reload}
           </button>
           <a href="/" className={buttonStyles({ variant: 'secondary' })}>
-            Ana səhifə
+            {copy.home}
           </a>
         </div>
 

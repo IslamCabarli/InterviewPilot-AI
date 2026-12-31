@@ -5,12 +5,14 @@ import InterviewSetup from '../components/interview/InterviewSetup'
 import { seedFromInterview } from '../components/interview/seed'
 import type { SessionSeed } from '../components/interview/types'
 import { Skeleton } from '../components/ui'
+import { useAppTranslations } from '../i18n/useAppTranslations'
 
 function InterviewSkeleton() {
+  const { t } = useAppTranslations()
   return (
     <div
       role="status"
-      aria-label="Müsahibə yoxlanılır"
+      aria-label={t.interview.checkingAria}
       className="mx-auto max-w-3xl space-y-6 px-6 py-10 sm:px-8"
     >
       <Skeleton className="h-8 w-48" />

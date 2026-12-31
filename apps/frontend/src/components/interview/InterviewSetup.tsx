@@ -14,8 +14,9 @@ import { difficulties, getDifficultyLabel, getTypeLabel, interviewTypes } from '
 import { seedFromStart } from './seed'
 import type { SessionSeed } from './types'
 import { billingKeys, useBillingStatus } from '../../billing/queries'
-import { useVoicePreference, type VoiceGender } from '../../lib/voicePreference'
+import { useVoicePreference } from '../../lib/voicePreference'
 import { buttonStyles } from '../ui/buttonStyles'
+import { useAppTranslations } from '../../i18n/useAppTranslations'
 
 const LANGUAGES: { value: InterviewLanguage; label: string }[] = [
   { value: 'az', label: 'Azərbaycan' },
@@ -23,35 +24,9 @@ const LANGUAGES: { value: InterviewLanguage; label: string }[] = [
   { value: 'ru', label: 'Русский' },
 ]
 
-const VOICE_NAMES: Record<InterviewLanguage, Record<VoiceGender, string>> = {
-  az: { female: 'Qadın (Banu)', male: 'Kişi (Babək)' },
-  en: { female: 'Qadın (Aria)', male: 'Kişi (Guy)' },
-  ru: { female: 'Qadın (Ava)', male: 'Kişi (Andrew)' },
-}
-
 function getLanguageLabel(lang: InterviewLanguage): string {
   return LANGUAGES.find((l) => l.value === lang)?.label ?? lang
 }
-
-const STEPS = [
-  {
-    label: 'Növ',
-    title: 'Müsahibə növünü seç',
-    description: 'AI sualları seçdiyin sahəyə uyğun verəcək.',
-  },
-  {
-    label: 'Çətinlik',
-    title: 'Çətinlik səviyyəsini seç',
-    description: 'Hazırlıq səviyyənə uyğun olanı seç.',
-  },
-  {
-    label: 'Başla',
-    title: 'Hər şey hazırdır',
-    description: 'Seçimlərini yoxla və müsahibəni başlat.',
-  },
-] as const
-
-const LAST_STEP = STEPS.length - 1
 
 interface StartInput {
   type: string
@@ -84,11 +59,15 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
 
 export default function InterviewSetup({ onStarted }: { onStarted: (seed: SessionSeed) => void }) {
   const queryClient = useQueryClient()
+  const { t } = useAppTranslations()
   const [step, setStep] = useState(0)
   const [type, setType] = useState<string | null>(null)
   const [difficulty, setDifficulty] = useState<string | null>(null)
   const [language, setLanguage] = useState<InterviewLanguage>('en')
   const [cvChoice, setCvChoice] = useState<boolean | null>(null)
+
+  const steps = [t.interview.steps.type, t.interview.steps.difficulty, t.interview.steps.start] as const
+  const lastStep = steps.length - 1
 
   const { data: cvStatus } = useQuery({ queryKey: ['cv-status'], queryFn: getCvStatus })
   const { data: billing } = useBillingStatus()
@@ -111,7 +90,7 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
 
   const pending = startMutation.isPending
   const canContinue = step === 0 ? type !== null : step === 1 ? difficulty !== null : true
-  const current = STEPS[step]
+  const current = steps[step]
 
   const handleStart = () => {
     if (!type || !difficulty) return
@@ -121,10 +100,12 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
   return (
     <PageTransition>
       <div className="mx-auto max-w-3xl px-4 py-5 sm:px-8 sm:py-10">
-        <h1 className="font-display text-xl font-semibold tracking-tight sm:text-2xl">Yeni müsahibə</h1>
+        <h1 className="font-display text-xl font-semibold tracking-tight sm:text-2xl">
+          {t.interview.newInterview}
+        </h1>
 
-        <ol aria-label="Addımlar" className="mt-5 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-3">
-          {STEPS.map((item, index) => (
+        <ol aria-label={t.interview.stepsAria} className="mt-5 grid grid-cols-3 gap-2 sm:mt-8 sm:gap-3">
+          {steps.map((item, index) => (
             <li key={item.label} aria-current={index === step ? 'step' : undefined} className="min-w-0">
               <span
                 className={cn(
@@ -151,7 +132,7 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
           transition={{ duration: 0.2 }}
           className="mt-6 sm:mt-10"
         >
-          <Eyebrow>{`Addım ${step + 1} / ${STEPS.length}`}</Eyebrow>
+          <Eyebrow>{t.interview.stepCounter(step + 1, steps.length)}</Eyebrow>
           <h2 className="mt-1.5 font-display text-lg font-semibold tracking-tight sm:mt-2 sm:text-xl">
             {current.title}
           </h2>
@@ -160,49 +141,64 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
           <div className="mt-4 sm:mt-6">
             {step === 0 && (
               <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
-                {interviewTypes.map((item) => (
-                  <OptionCard
-                    key={item.value}
-                    selected={type === item.value}
-                    onSelect={() => setType(item.value)}
-                    title={item.label}
-                    description={item.description}
-                    icon={item.icon}
-                  />
-                ))}
+                {interviewTypes.map((item) => {
+                  const localized = t.interview.types[item.value]
+                  return (
+                    <OptionCard
+                      key={item.value}
+                      selected={type === item.value}
+                      onSelect={() => setType(item.value)}
+                      title={localized?.label ?? item.label}
+                      description={localized?.description ?? item.description}
+                      icon={item.icon}
+                    />
+                  )
+                })}
               </div>
             )}
 
             {step === 1 && (
               <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
-                {difficulties.map((item) => (
-                  <OptionCard
-                    key={item.value}
-                    selected={difficulty === item.value}
-                    onSelect={() => setDifficulty(item.value)}
-                    title={item.label}
-                    description={item.description}
-                    meta={<LevelDots level={item.level} />}
-                  />
-                ))}
+                {difficulties.map((item) => {
+                  const localized = t.interview.difficulties[item.value]
+                  return (
+                    <OptionCard
+                      key={item.value}
+                      selected={difficulty === item.value}
+                      onSelect={() => setDifficulty(item.value)}
+                      title={localized?.label ?? item.label}
+                      description={localized?.description ?? item.description}
+                      meta={<LevelDots level={item.level} />}
+                    />
+                  )
+                })}
               </div>
             )}
 
-            {step === LAST_STEP && (
+            {step === lastStep && (
               <Card className="divide-y divide-border p-0">
                 <dl>
-                  <SummaryRow label="Növ" value={type ? getTypeLabel(type) : '—'} />
-                  <SummaryRow label="Çətinlik" value={difficulty ? getDifficultyLabel(difficulty) : '—'} />
-                  {pending && <SummaryRow label="Dil" value={getLanguageLabel(language)} />}
-                  {pending && useCv && <SummaryRow label="CV" value="Suallar CV-yə uyğunlaşdırılır" />}
+                  <SummaryRow label={t.interview.summaryType} value={type ? getTypeLabel(type) : '—'} />
+                  <SummaryRow
+                    label={t.interview.summaryDifficulty}
+                    value={difficulty ? getDifficultyLabel(difficulty) : '—'}
+                  />
+                  {pending && (
+                    <SummaryRow label={t.interview.summaryLanguage} value={getLanguageLabel(language)} />
+                  )}
+                  {pending && useCv && (
+                    <SummaryRow label={t.interview.summaryCv} value={t.interview.summaryCvTailored} />
+                  )}
                 </dl>
 
                 {!pending && (
                   <div className="flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
-                    <span className="text-sm text-text-secondary">Müsahibə dili</span>
+                    <span className="text-sm text-text-secondary">
+                      {t.interview.interviewLanguageLabel}
+                    </span>
                     <div
                       role="group"
-                      aria-label="Müsahibə dili"
+                      aria-label={t.interview.interviewLanguageLabel}
                       className="grid w-full grid-cols-3 rounded-md border border-border p-0.5 sm:inline-flex sm:w-auto"
                     >
                       {LANGUAGES.map((item) => (
@@ -227,10 +223,10 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
 
                 {!pending && canUseVoice && (
                   <div className="flex flex-col gap-2.5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-4">
-                    <span className="text-sm text-text-secondary">AI səsi</span>
+                    <span className="text-sm text-text-secondary">{t.interview.aiVoiceLabel}</span>
                     <div
                       role="group"
-                      aria-label="AI səsi seçimi"
+                      aria-label={t.interview.aiVoiceAria}
                       className="grid w-full grid-cols-2 rounded-md border border-border p-0.5 sm:inline-flex sm:w-auto"
                     >
                       {(['female', 'male'] as const).map((gender) => (
@@ -246,7 +242,7 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
                               : 'text-text-secondary hover:text-text-primary',
                           )}
                         >
-                          {VOICE_NAMES[language][gender]}
+                          {t.interview.voiceNames[language][gender]}
                         </button>
                       ))}
                     </div>
@@ -256,9 +252,9 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
                 {!pending &&
                   (!canUseCv ? (
                     <p className="px-5 py-4 text-xs text-text-secondary">
-                      Sualların CV-yə uyğunlaşdırılması Pro plana daxildir.{' '}
+                      {t.interview.cvProOnly}{' '}
                       <Link to="/billing" className="font-medium text-accent hover:underline">
-                        Planlara bax
+                        {t.interview.viewPlans}
                       </Link>
                     </p>
                   ) : hasCv ? (
@@ -270,17 +266,17 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
                         className="mt-0.5 h-4 w-4 rounded border-border accent-accent"
                       />
                       <span>
-                        <span className="block text-sm font-medium">Sualları CV-mə uyğunlaşdır</span>
+                        <span className="block text-sm font-medium">{t.interview.cvTailorTitle}</span>
                         <span className="mt-0.5 block text-xs text-text-secondary">
-                          AI təcrübən və layihələrin əsasında suallar verəcək.
+                          {t.interview.cvTailorDescription}
                         </span>
                       </span>
                     </label>
                   ) : (
                     <p className="px-5 py-4 text-xs text-text-secondary">
-                      CV yükləsən, suallar təcrübənə uyğunlaşdırıla bilər.{' '}
+                      {t.interview.cvMissingHint}{' '}
                       <Link to="/profile" className="font-medium text-accent hover:underline">
-                        Profilə keç
+                        {t.interview.goToProfile}
                       </Link>
                     </p>
                   ))}
@@ -291,27 +287,25 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
           {startMutation.isError &&
             (getApiErrorCode(startMutation.error) === 'plan_limit_reached' ? (
               <div role="alert" className="mt-4 rounded-md border border-border bg-surface-muted p-4">
-                <p className="text-sm font-medium">Bu dövr üçün müsahibə limitinə çatdın.</p>
-                <p className="mt-1 text-sm text-text-secondary">
-                  Daha çox müsahibə, səsli rejim və CV-yə uyğun suallar üçün Pro plana keç.
-                </p>
+                <p className="text-sm font-medium">{t.interview.planLimitTitle}</p>
+                <p className="mt-1 text-sm text-text-secondary">{t.interview.planLimitDescription}</p>
                 <Link to="/billing" className={buttonStyles({ size: 'sm', className: 'mt-3' })}>
-                  Planlara bax
+                  {t.interview.viewPlans}
                 </Link>
               </div>
             ) : (
               <p role="alert" className="mt-4 text-sm text-danger">
                 {getApiErrorMessage(
                   startMutation.error,
-                  'Müsahibəni başlatmaq mümkün olmadı.',
-                  'AI servisi cavab vermir. Bir az sonra yenidən cəhd et.',
+                  t.interview.startFallbackError,
+                  t.interview.startAiError,
                 )}
               </p>
             ))}
 
           {pending && (
             <p role="status" className="mt-4 text-sm text-text-secondary">
-              İnterviewer ilk sualı hazırlayır. Bu bir neçə saniyə çəkə bilər.
+              {t.interview.preparingFirstQuestion}
             </p>
           )}
         </motion.div>
@@ -324,17 +318,17 @@ export default function InterviewSetup({ onStarted }: { onStarted: (seed: Sessio
             className={cn(step === 0 && 'invisible')}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
-            Geri
+            {t.common.back}
           </Button>
 
-          {step < LAST_STEP ? (
+          {step < lastStep ? (
             <Button onClick={() => setStep((value) => value + 1)} disabled={!canContinue}>
-              Davam et
+              {t.common.continue}
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Button>
           ) : (
             <Button size="lg" onClick={handleStart} loading={pending}>
-              Müsahibəyə başla
+              {t.interview.startButton}
             </Button>
           )}
         </div>

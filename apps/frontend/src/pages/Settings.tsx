@@ -4,7 +4,18 @@ import { useNavigate } from 'react-router'
 import { useDeleteAccount, useLogoutAll, useResendVerification } from '../auth/queries'
 import { useAuth } from '../auth/useAuth'
 import { PageContainer, PageHeader } from '../components/shell/Page'
-import { Badge, Button, Card, Eyebrow, Input, Modal, Switch, ThemeToggle } from '../components/ui'
+import {
+  Badge,
+  Button,
+  Card,
+  Eyebrow,
+  Input,
+  LanguageSwitcher,
+  Modal,
+  Switch,
+  ThemeToggle,
+} from '../components/ui'
+import { useAppTranslations } from '../i18n/useAppTranslations'
 import { getApiErrorMessage } from '../lib/errors'
 import { GITHUB_URL } from '../lib/links'
 import { toast } from '../lib/toast'
@@ -41,6 +52,7 @@ function Row({
 
 export default function Settings() {
   const { user } = useAuth()
+  const { t } = useAppTranslations()
   const navigate = useNavigate()
   const voiceEnabled = useVoicePreference((state) => state.enabled)
   const setVoiceEnabled = useVoicePreference((state) => state.setEnabled)
@@ -55,7 +67,7 @@ export default function Settings() {
   const handleResendVerification = () => {
     resendVerification.mutate(undefined, {
       onSuccess: (res) => toast.success(res.message),
-      onError: (err) => toast.error(getApiErrorMessage(err, 'Təsdiq emaili göndərilə bilmədi.')),
+      onError: (err) => toast.error(getApiErrorMessage(err, t.settings.toastVerificationError)),
     })
   }
 
@@ -71,45 +83,52 @@ export default function Settings() {
     deleteAccount.mutate(deletePassword, {
       onSuccess: () => {
         setDeleteOpen(false)
-        toast.success('Hesabınız silindi.')
+        toast.success(t.settings.toastAccountDeleted)
         navigate('/')
       },
-      onError: (err) => toast.error(getApiErrorMessage(err, 'Hesab silinə bilmədi.')),
+      onError: (err) => toast.error(getApiErrorMessage(err, t.settings.toastAccountDeleteError)),
     })
   }
 
   return (
     <PageContainer size="sm">
-      <PageHeader title="Tənzimləmələr" description="Görünüş, səs və hesab təhlükəsizliyi seçimlərini idarə et." />
+      <PageHeader title={t.settings.title} description={t.settings.description} />
 
       <div className="mt-8 space-y-8">
-        <Section title="Görünüş">
-          <Row title="Tema" description="İşıqlı, tünd və ya sistem seçiminə uyğun.">
+        <Section title={t.settings.appearance}>
+          <Row title={t.settings.languageRowTitle} description={t.settings.languageRowDescription}>
+            <LanguageSwitcher />
+          </Row>
+          <Row title={t.settings.themeRowTitle} description={t.settings.themeRowDescription}>
             <ThemeToggle />
           </Row>
         </Section>
 
-        <Section title="Səs">
-          <Row title="AI səsi" description="İnterviewer suallarını səslə oxusun.">
-            <Switch aria-label="AI səsi" checked={voiceEnabled} onCheckedChange={setVoiceEnabled} />
+        <Section title={t.settings.voiceSection}>
+          <Row title={t.settings.aiVoiceTitle} description={t.settings.aiVoiceDescription}>
+            <Switch
+              aria-label={t.settings.aiVoiceTitle}
+              checked={voiceEnabled}
+              onCheckedChange={setVoiceEnabled}
+            />
           </Row>
         </Section>
 
-        <Section title="Hesab">
-          <Row title="Ad">
+        <Section title={t.settings.accountSection}>
+          <Row title={t.settings.name}>
             <span className="block max-w-48 truncate text-sm text-text-secondary">{user?.name}</span>
           </Row>
-          <Row title="Email">
+          <Row title={t.settings.email}>
             <span className="block max-w-48 truncate text-sm text-text-secondary">{user?.email}</span>
           </Row>
           <Row
-            title="Email təsdiqi"
+            title={t.settings.emailVerification}
             description={
-              user?.email_verified_at ? 'Email ünvanınız təsdiqlənib.' : 'Hesab təhlükəsizliyi üçün emailinizi təsdiqləyin.'
+              user?.email_verified_at ? t.settings.emailVerifiedDesc : t.settings.emailUnverifiedDesc
             }
           >
             {user?.email_verified_at ? (
-              <Badge tone="positive">Təsdiqlənib</Badge>
+              <Badge tone="positive">{t.settings.verifiedBadge}</Badge>
             ) : (
               <Button
                 variant="secondary"
@@ -117,24 +136,24 @@ export default function Settings() {
                 loading={resendVerification.isPending}
                 onClick={handleResendVerification}
               >
-                Təsdiq linki göndər
+                {t.settings.resendVerification}
               </Button>
             )}
           </Row>
-          <Row title="Aktiv sessiyalar" description="Bütün cihazlardan və API token-lərindən çıxış et.">
+          <Row title={t.settings.activeSessions} description={t.settings.activeSessionsDesc}>
             <Button variant="secondary" size="sm" loading={logoutAll.isPending} onClick={handleLogoutAll}>
-              Hamısından çıxış
+              {t.settings.logoutAll}
             </Button>
           </Row>
-          <Row title="Hesabı sil" description="Hesabın, CV faylın və bütün müsahibə tarixçən daimi silinəcək.">
+          <Row title={t.settings.deleteAccount} description={t.settings.deleteAccountDesc}>
             <Button variant="danger" size="sm" onClick={() => setDeleteOpen(true)}>
-              Hesabı sil
+              {t.settings.deleteAccount}
             </Button>
           </Row>
         </Section>
 
-        <Section title="Haqqında">
-          <Row title="InterviewPilot AI" description="Açıq mənbə · MIT lisenziyası">
+        <Section title={t.settings.aboutSection}>
+          <Row title="InterviewPilot AI" description={t.settings.aboutDesc}>
             <a
               href={GITHUB_URL}
               target="_blank"
@@ -154,14 +173,12 @@ export default function Settings() {
           setDeleteOpen(false)
           setDeletePassword('')
         }}
-        title="Hesabı daimi sil"
+        title={t.settings.deleteModalTitle}
       >
         <form onSubmit={handleDeleteAccount} className="space-y-4">
-          <p className="text-sm text-text-secondary">
-            Bu əməliyyat geri qaytarıla bilməz. Davam etmək üçün şifrəni daxil et.
-          </p>
+          <p className="text-sm text-text-secondary">{t.settings.deleteModalBody}</p>
           <Input
-            label="Cari şifrə"
+            label={t.settings.currentPassword}
             type="password"
             required
             autoComplete="current-password"
@@ -177,10 +194,10 @@ export default function Settings() {
                 setDeletePassword('')
               }}
             >
-              Ləğv et
+              {t.common.cancel}
             </Button>
             <Button type="submit" variant="danger" loading={deleteAccount.isPending}>
-              Bəli, hesabı sil
+              {t.settings.confirmDelete}
             </Button>
           </div>
         </form>

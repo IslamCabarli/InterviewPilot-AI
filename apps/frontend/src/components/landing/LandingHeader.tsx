@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { LANDING_CONTENT, type PublicLocale } from '../../data/landingContent'
+import { useLocaleStore } from '../../i18n/localeStore'
 import Logo from '../Logo'
 import { ThemeToggle } from '../ui'
 import { buttonStyles } from '../ui/buttonStyles'
@@ -18,6 +19,7 @@ export default function LandingHeader({
   isSubpage?: boolean
 }) {
   const copy = LANDING_CONTENT[locale].nav
+  const setLocale = useLocaleStore((s) => s.setLocale)
   const homePrefix = isSubpage ? (locale === 'az' ? '/' : `/${locale}`) : ''
 
   return (
@@ -72,6 +74,7 @@ export default function LandingHeader({
                   to={item.to}
                   lang={item.code}
                   aria-current={active ? 'page' : undefined}
+                  onClick={() => setLocale(item.code)}
                   className={
                     active
                       ? 'rounded bg-surface-muted px-2 py-1 font-medium text-text-primary'

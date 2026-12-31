@@ -10,6 +10,7 @@ import { getApiErrorMessage } from '../lib/errors'
 import { getInitials } from '../lib/initials'
 import { toast } from '../lib/toast'
 import { formatDate } from '../lib/dates'
+import { useAppTranslations } from '../i18n/useAppTranslations'
 
 const MAX_CV_BYTES = 5 * 1024 * 1024
 
@@ -19,23 +20,22 @@ function isPdf(file: File) {
 
 export default function Profile() {
   const { user } = useAuth()
+  const { locale, t } = useAppTranslations()
   const queryClient = useQueryClient()
   const [isDragging, setIsDragging] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
 
   const { data: cv, isLoading } = useQuery({ queryKey: ['cv-status'], queryFn: getCvStatus })
-  const uploadedOn = formatDate(cv?.uploadedAt, { year: true })
+  const uploadedOn = formatDate(cv?.uploadedAt, { year: true, locale })
 
   const uploadMutation = useMutation({
     mutationFn: (file: File) => uploadCv(file),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['cv-status'] })
-      toast.success('CV yükləndi. Suallar indi təcrübənə uyğunlaşdırıla bilər.')
+      toast.success(t.profile.toastUploaded)
     },
     onError: (error) => {
-      toast.error(
-        getApiErrorMessage(error, 'CV yüklənə bilmədi. Faylın PDF və 5 MB-dan kiçik olduğunu yoxla.'),
-      )
+      toast.error(getApiErrorMessage(error, t.profile.toastUploadError))
     },
   })
 
@@ -44,10 +44,10 @@ export default function Profile() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['cv-status'] })
       setConfirmOpen(false)
-      toast.success('CV silindi.')
+      toast.success(t.profile.toastDeleted)
     },
     onError: (error) => {
-      toast.error(getApiErrorMessage(error, 'CV silinə bilmədi. Yenidən cəhd et.'))
+      toast.error(getApiErrorMessage(error, t.profile.toastDeleteError))
     },
   })
 
@@ -55,11 +55,11 @@ export default function Profile() {
     if (!file) return
 
     if (!isPdf(file)) {
-      toast.error('Yalnız PDF faylı yükləmək olar.')
+      toast.error(t.profile.toastPdfOnly)
       return
     }
     if (file.size > MAX_CV_BYTES) {
-      toast.error('Fayl 5 MB-dan böyük ola bilməz.')
+      toast.error(t.profile.toastTooLarge)
       return
     }
 
@@ -76,7 +76,7 @@ export default function Profile() {
 
   return (
     <PageContainer size="sm">
-      <PageHeader title="Profil" description="Hesab məlumatların və CV-n." />
+      <PageHeader title={t.profile.title} description={t.profile.description} />
 
       <div className="mt-8 space-y-6">
         <Card className="flex items-center gap-4">
@@ -94,12 +94,10 @@ export default function Profile() {
 
         <Card>
           <div className="flex items-center justify-between gap-3">
-            <Eyebrow>CV</Eyebrow>
-            {cv?.hasCv && <Badge tone="positive">Aktiv</Badge>}
+            <Eyebrow>{t.profile.cvEyebrow}</Eyebrow>
+            {cv?.hasCv && <Badge tone="positive">{t.profile.cvActive}</Badge>}
           </div>
-          <p className="mt-2 text-sm text-text-secondary">
-            CV-ni yüklə, AI müsahibə sualları təcrübənə və layihələrinə uyğun olsun.
-          </p>
+          <p className="mt-2 text-sm text-text-secondary">{t.profile.cvIntro}</p>
 
           {isLoading ? (
             <Skeleton className="mt-4 h-14 w-full" />
@@ -109,15 +107,15 @@ export default function Profile() {
                 <div className="flex min-w-0 items-center gap-3">
                   <FileText className="h-4 w-4 shrink-0 text-accent" aria-hidden />
                   <div className="min-w-0">
-                    <p className="text-sm font-medium">CV yüklənib</p>
+                    <p className="text-sm font-medium">{t.profile.cvUploaded}</p>
                     <p className="truncate text-xs text-text-secondary">
-                      {uploadedOn ? `Yükləmə tarixi: ${uploadedOn}` : 'Suallar CV-yə uyğunlaşdırıla bilər'}
+                      {uploadedOn ? t.profile.cvUploadedDate(uploadedOn) : t.profile.cvReadyFallback}
                     </p>
                   </div>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => setConfirmOpen(true)}>
                   <Trash2 className="h-4 w-4" aria-hidden />
-                  Sil
+                  {t.common.delete}
                 </Button>
               </div>
             )
@@ -142,7 +140,7 @@ export default function Profile() {
             <input
               type="file"
               accept="application/pdf,.pdf"
-              aria-label="CV faylı (PDF)"
+              aria-label={t.profile.cvFileAria}
               className="sr-only"
               disabled={uploading}
               onChange={(event) => {
@@ -156,23 +154,25 @@ export default function Profile() {
               <Upload className="h-5 w-5 text-text-secondary" aria-hidden />
             )}
             <span className="text-sm font-medium">
-              {uploading ? 'Yüklənir...' : cv?.hasCv ? 'Yeni PDF ilə əvəz et' : 'PDF-i buraya sürüklə'}
+              {uploading
+                ? t.profile.uploading
+                : cv?.hasCv
+                  ? t.profile.replacePdf
+                  : t.profile.dragPdf}
             </span>
-            <span className="text-xs text-text-secondary">və ya klikləyib seç · maksimum 5 MB</span>
+            <span className="text-xs text-text-secondary">{t.profile.dragPdfHint}</span>
           </label>
         </Card>
       </div>
 
-      <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} title="CV-ni silmək?">
-        <p className="text-sm leading-relaxed text-text-secondary">
-          CV silinəcək və suallar artıq təcrübənə uyğunlaşdırılmayacaq. İstədiyin vaxt yenisini yükləyə bilərsən.
-        </p>
+      <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} title={t.profile.deleteModalTitle}>
+        <p className="text-sm leading-relaxed text-text-secondary">{t.profile.deleteModalBody}</p>
         <div className="mt-6 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setConfirmOpen(false)} disabled={deleteMutation.isPending}>
-            Ləğv et
+            {t.common.cancel}
           </Button>
           <Button variant="danger" onClick={() => deleteMutation.mutate()} loading={deleteMutation.isPending}>
-            Sil
+            {t.common.delete}
           </Button>
         </div>
       </Modal>

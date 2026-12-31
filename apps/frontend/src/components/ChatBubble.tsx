@@ -1,4 +1,5 @@
 import { motion } from 'framer-motion'
+import { useAppTranslations } from '../i18n/useAppTranslations'
 import { cn } from '../lib/cn'
 
 interface ChatBubbleProps {
@@ -35,6 +36,7 @@ function parseMessageParts(content: string): MessagePart[] {
 }
 
 export default function ChatBubble({ role, content, streaming = false }: ChatBubbleProps) {
+  const { t } = useAppTranslations()
   const isAi = role === 'ai'
   const parts = parseMessageParts(content)
 
@@ -59,7 +61,7 @@ export default function ChatBubble({ role, content, streaming = false }: ChatBub
             isAi ? 'text-text-secondary' : 'opacity-90',
           )}
         >
-          {isAi ? 'İnterviewer' : 'Sən'}
+          {isAi ? t.interview.chatInterviewer : t.interview.chatYou}
         </p>
         <div className="space-y-2">
           {parts.map((part, index) =>
