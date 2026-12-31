@@ -272,4 +272,75 @@ class ProductionSecurityTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors(['type']);
     }
+
+    public function test_polar_webhook_rejects_empty_secret_forgery(): void
+    {
+        config(['services.polar.webhook_secret' => '']);
+
+        $id = 'evt_forged_1';
+        $timestamp = (string) time();
+        $body = json_encode(['type' => 'subscription.active', 'data' => ['id' => 'sub_fake']]);
+        $forgedSignature = 'v1,'.base64_encode(hash_hmac('sha256', "{$id}.{$timestamp}.{$body}", '', true));
+
+        $this->call(
+            'POST',
+            '/api/webhooks/polar',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_WEBHOOK_ID' => $id,
+                'HTTP_WEBHOOK_TIMESTAMP' => $timestamp,
+                'HTTP_WEBHOOK_SIGNATURE' => $forgedSignature,
+            ],
+            $body,
+        )->assertStatus(403);
+    }
+
+    public function test_evaluator_clamps_out_of_range_scores_and_wraps_transcript(): void
+    {
+        $user = User::factory()->create();
+        $interview = Interview::factory()->create(['user_id' => $user->id]);
+        Question::create([
+            'interview_id' => $interview->id,
+            'content' => 'What is SQL injection?',
+            'order' => 1,
+        ]);
+
+        [$systemPrompt, $transcript] = app(\App\Services\Ai\EvaluationPromptBuilder::class)->build($interview);
+        $this->assertStringContainsString('CRITICAL SECURITY RULE', $systemPrompt);
+        $this->assertStringContainsString('<untrusted_transcript>', $transcript);
+
+        $evaluator = new \App\Services\Ai\InterviewEvaluator(
+            new FakeAiProvider(json_encode([
+                'overall_score' => 999,
+                'score_breakdown' => [
+                    'technical' => 99,
+                    'communication' => -5,
+                    'confidence' => 50,
+                    'problem_solving' => 20,
+                    'best_practices' => 25,
+                ],
+                'summary' => 'Test summary',
+                'weak_points' => [],
+                'strong_points' => [],
+                'recommended_topics' => [],
+            ])),
+            new \App\Services\Ai\EvaluationPromptBuilder,
+            new \App\Services\Ai\AiUsageTracker,
+        );
+
+        $evaluator->evaluate($interview);
+        $fresh = $interview->fresh();
+
+        $this->assertSame(100, $fresh->overall_score);
+        $this->assertSame([
+            'technical' => 25,
+            'communication' => 0,
+            'confidence' => 15,
+            'problem_solving' => 20,
+            'best_practices' => 20,
+        ], $fresh->score_breakdown);
+    }
 }

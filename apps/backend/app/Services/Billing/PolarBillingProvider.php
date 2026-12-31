@@ -71,6 +71,10 @@ class PolarBillingProvider implements BillingProvider
 
     public function parseWebhook(string $body, array $headers): WebhookEvent
     {
+        if (trim($this->webhookSecret) === '') {
+            throw new InvalidWebhookSignature('Webhook gizli açarı konfiqurasiya olunmayıb.');
+        }
+
         $headers = array_map(
             fn ($v) => is_array($v) ? ($v[0] ?? '') : $v,
             array_change_key_case($headers, CASE_LOWER),

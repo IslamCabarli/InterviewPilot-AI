@@ -37,22 +37,53 @@ class InterviewEvaluator
         }
 
         $data = $this->parseJson($rawResponse);
+        $overallScore = isset($data['overall_score']) && is_numeric($data['overall_score'])
+            ? max(0, min(100, (int) round((float) $data['overall_score'])))
+            : null;
+        $scoreBreakdown = $this->sanitizeScoreBreakdown($data['score_breakdown'] ?? null);
 
         $interview->update([
-            'overall_score' => $data['overall_score'] ?? null,
-            'score_breakdown' => $data['score_breakdown'] ?? null,
+            'overall_score' => $overallScore,
+            'score_breakdown' => $scoreBreakdown,
         ]);
 
         return Report::updateOrCreate(
             ['interview_id' => $interview->id],
             [
-                'summary' => $data['summary'] ?? 'Qiymətləndirmə tam alınmadı.',
-                'weak_points' => $data['weak_points'] ?? [],
-                'strong_points' => $data['strong_points'] ?? [],
-                'recommended_topics' => $data['recommended_topics'] ?? [],
+                'summary' => is_string($data['summary'] ?? null) ? $data['summary'] : 'Qiymətləndirmə tam alınmadı.',
+                'weak_points' => is_array($data['weak_points'] ?? null) ? array_values($data['weak_points']) : [],
+                'strong_points' => is_array($data['strong_points'] ?? null) ? array_values($data['strong_points']) : [],
+                'recommended_topics' => is_array($data['recommended_topics'] ?? null) ? array_values($data['recommended_topics']) : [],
                 'question_feedback' => is_array($data['question_feedback'] ?? null) ? $data['question_feedback'] : [],
             ]
         );
+    }
+
+    /**
+     * @return array<string, int>|null
+     */
+    private function sanitizeScoreBreakdown(mixed $raw): ?array
+    {
+        if (! is_array($raw)) {
+            return null;
+        }
+
+        $limits = [
+            'technical' => 25,
+            'communication' => 20,
+            'confidence' => 15,
+            'problem_solving' => 20,
+            'best_practices' => 20,
+        ];
+
+        $clean = [];
+        foreach ($limits as $key => $max) {
+            if (isset($raw[$key]) && is_numeric($raw[$key])) {
+                $clean[$key] = max(0, min($max, (int) round((float) $raw[$key])));
+            }
+        }
+
+        return $clean !== [] ? $clean : null;
     }
 
     /**

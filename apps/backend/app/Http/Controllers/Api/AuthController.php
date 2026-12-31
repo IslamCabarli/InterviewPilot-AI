@@ -122,7 +122,12 @@ class AuthController extends Controller
         $email = strtolower($credentials['email']);
         $user = User::where('email', $email)->first();
 
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        // İstifadəçi mövcud olmadıqda da bcrypt müqayisəsi apararaq timing fərqini azaldırıq
+        $passwordValid = $user
+            ? Hash::check($credentials['password'], $user->password)
+            : Hash::check($credentials['password'], '$2y$12$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi') && false;
+
+        if (! $user || ! $passwordValid) {
             Log::channel('security')->warning('Failed login attempt', [
                 'email' => $email,
                 'ip' => $request->ip(),

@@ -59,94 +59,107 @@ class InterviewController extends Controller
         ]);
 
         $user = $request->user();
-        $gate = app(PlanGate::class);
+        $lock = Cache::lock("user:{$user->id}:interview:start", 90);
 
-        if (! $gate->canStartInterview($user)) {
+        if (! $lock->get()) {
             return response()->json([
-                'message' => 'Bu dövr üçün müsahibə limitinə çatdın. Planını yüksəlt.',
-                'code' => 'plan_limit_reached',
-            ], 402);
+                'message' => 'Yeni müsahibə artıq başladılır. Zəhmət olmasa bir neçə saniyə gözləyin.',
+                'code' => 'interview_start_in_progress',
+            ], 409);
         }
 
-        if (($validated['use_cv'] ?? false) && ! $gate->allows($user, 'cv')) {
-            return response()->json([
-                'message' => 'CV-yə əsaslanan müsahibə Pro plana daxildir.',
-                'code' => 'plan_feature_unavailable',
-            ], 403);
-        }
+        try {
+            $gate = app(PlanGate::class);
 
-        if ($this->usageTracker->hasExceededDailyLimit($user)) {
-            return response()->json([
-                'message' => 'Gündəlik AI istifadə limitinə çatdınız. Sabah yenidən davam edə bilərsiniz.',
-                'code' => 'daily_token_limit_reached',
-            ], 429);
-        }
-
-        $existingActive = $user->interviews()
-            ->where('status', 'in_progress')
-            ->withCount('questions')
-            ->latest('id')
-            ->first();
-
-        if ($existingActive) {
-            if ($existingActive->questions_count > 0) {
+            if (! $gate->canStartInterview($user)) {
                 return response()->json([
-                    'message' => 'Artıq aktiv müsahibəniz var. Əvvəlcə onu tamamlayın.',
-                    'code' => 'active_interview_exists',
-                    'interview_id' => $existingActive->id,
-                ], 409);
+                    'message' => 'Bu dövr üçün müsahibə limitinə çatdın. Planını yüksəlt.',
+                    'code' => 'plan_limit_reached',
+                ], 402);
             }
 
-            $existingActive->delete();
+            if (($validated['use_cv'] ?? false) && ! $gate->allows($user, 'cv')) {
+                return response()->json([
+                    'message' => 'CV-yə əsaslanan müsahibə Pro plana daxildir.',
+                    'code' => 'plan_feature_unavailable',
+                ], 403);
+            }
+
+            if ($this->usageTracker->hasExceededDailyLimit($user)) {
+                return response()->json([
+                    'message' => 'Gündəlik AI istifadə limitinə çatdınız. Sabah yenidən davam edə bilərsiniz.',
+                    'code' => 'daily_token_limit_reached',
+                ], 429);
+            }
+
+            $existingActive = $user->interviews()
+                ->where('status', 'in_progress')
+                ->withCount('questions')
+                ->latest('id')
+                ->first();
+
+            if ($existingActive) {
+                if ($existingActive->questions_count > 0) {
+                    return response()->json([
+                        'message' => 'Artıq aktiv müsahibəniz var. Əvvəlcə onu tamamlayın.',
+                        'code' => 'active_interview_exists',
+                        'interview_id' => $existingActive->id,
+                    ], 409);
+                }
+
+                $existingActive->delete();
+            }
+
+            ignore_user_abort(true);
+
+            $useCv = (bool) ($validated['use_cv'] ?? false);
+            $language = (string) ($validated['language'] ?? 'en');
+            $cvText = $useCv ? $user->cv_text : null;
+            $systemPrompt = $this->promptBuilder->build($validated['type'], $validated['difficulty'], $cvText, $language);
+
+            $aiResponse = $this->aiProvider->chat($systemPrompt, [
+                ['role' => 'user', 'content' => 'Start the interview.'],
+            ]);
+            $startUsage = method_exists($this->aiProvider, 'getLastUsage')
+                ? $this->aiProvider->getLastUsage()
+                : null;
+
+            [$interview, $question] = DB::transaction(function () use ($user, $validated, $useCv, $language, $aiResponse): array {
+                $interview = Interview::create([
+                    'user_id' => $user->id,
+                    'type' => $validated['type'],
+                    'difficulty' => $validated['difficulty'],
+                    'language' => $language,
+                    'use_cv' => $useCv,
+                    'status' => 'in_progress',
+                    'started_at' => now(),
+                ]);
+
+                $question = Question::create([
+                    'interview_id' => $interview->id,
+                    'content' => $aiResponse,
+                    'order' => 1,
+                ]);
+
+                return [$interview, $question];
+            });
+
+            $this->usageTracker->record(
+                $user,
+                $interview->id,
+                'start',
+                $startUsage,
+                $systemPrompt,
+                $aiResponse,
+            );
+
+            return response()->json([
+                'interview' => $interview,
+                'question' => $question,
+            ], 201);
+        } finally {
+            $lock->release();
         }
-
-        ignore_user_abort(true);
-
-        $useCv = (bool) ($validated['use_cv'] ?? false);
-        $language = (string) ($validated['language'] ?? 'en');
-        $cvText = $useCv ? $user->cv_text : null;
-        $systemPrompt = $this->promptBuilder->build($validated['type'], $validated['difficulty'], $cvText, $language);
-
-        $aiResponse = $this->aiProvider->chat($systemPrompt, [
-            ['role' => 'user', 'content' => 'Start the interview.'],
-        ]);
-        $startUsage = method_exists($this->aiProvider, 'getLastUsage')
-            ? $this->aiProvider->getLastUsage()
-            : null;
-
-        [$interview, $question] = DB::transaction(function () use ($user, $validated, $useCv, $language, $aiResponse): array {
-            $interview = Interview::create([
-                'user_id' => $user->id,
-                'type' => $validated['type'],
-                'difficulty' => $validated['difficulty'],
-                'language' => $language,
-                'use_cv' => $useCv,
-                'status' => 'in_progress',
-                'started_at' => now(),
-            ]);
-
-            $question = Question::create([
-                'interview_id' => $interview->id,
-                'content' => $aiResponse,
-                'order' => 1,
-            ]);
-
-            return [$interview, $question];
-        });
-
-        $this->usageTracker->record(
-            $user,
-            $interview->id,
-            'start',
-            $startUsage,
-            $systemPrompt,
-            $aiResponse,
-        );
-
-        return response()->json([
-            'interview' => $interview,
-            'question' => $question,
-        ], 201);
     }
 
     #[OA\Post(
@@ -345,24 +358,28 @@ class InterviewController extends Controller
     {
         $this->authorizeInterview($request, $interview);
 
-        // Artıq tamamlanıbsa və hesabat varsa, AI çağırışını təkrarlamadan mövcud hesabatı qaytar
-        if ($interview->status === 'completed' && $interview->report()->exists()) {
-            return response()->json([
-                'interview' => $interview,
-                'report' => $interview->report,
+        return Cache::lock("interview:{$interview->id}:completing", 120)->block(120, function () use ($interview) {
+            $interview->refresh();
+
+            // Artıq tamamlanıbsa və hesabat varsa, AI çağırışını təkrarlamadan mövcud hesabatı qaytar
+            if ($interview->status === 'completed' && $interview->report()->exists()) {
+                return response()->json([
+                    'interview' => $interview,
+                    'report' => $interview->report,
+                ]);
+            }
+
+            $interview->update([
+                'status' => 'completed',
+                'completed_at' => now(),
             ]);
-        }
+            $report = $this->evaluator->evaluate($interview);
 
-        $interview->update([
-            'status' => 'completed',
-            'completed_at' => now(),
-        ]);
-        $report = $this->evaluator->evaluate($interview);
-
-        return response()->json([
-            'interview' => $interview->fresh(),
-            'report' => $report,
-        ]);
+            return response()->json([
+                'interview' => $interview->fresh(),
+                'report' => $report,
+            ]);
+        });
     }
 
     #[OA\Get(

@@ -131,6 +131,7 @@ class SharedReportController extends Controller
         $description = e(Str::limit((string) $report->summary, 180));
         $shareUrl = e("{$siteUrl}/share/{$report->share_token}");
         $ogImageUrl = e("{$siteUrl}/og/share/{$report->share_token}.png");
+        $safeSiteUrl = e($siteUrl);
 
         $html = <<<HTML
 <!doctype html>
@@ -160,7 +161,7 @@ class SharedReportController extends Controller
   <main>
     <h1>{$title}</h1>
     <p>{$description}</p>
-    <p><a href="{$siteUrl}/">InterviewPilot AI ilə öz texniki müsahibə bacarığını yoxla</a></p>
+    <p><a href="{$safeSiteUrl}/">InterviewPilot AI ilə öz texniki müsahibə bacarığını yoxla</a></p>
   </main>
 </body>
 </html>
@@ -169,6 +170,7 @@ HTML;
         return response($html, 200, [
             'Content-Type' => 'text/html; charset=UTF-8',
             'Cache-Control' => 'public, max-age=600',
+            'Content-Security-Policy' => "default-src 'none'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none';",
         ]);
     }
 
