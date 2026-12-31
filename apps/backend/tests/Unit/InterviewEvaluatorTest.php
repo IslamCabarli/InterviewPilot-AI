@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use App\Models\Interview;
 use App\Models\Question;
 use App\Models\User;
+use App\Services\Ai\AiUsageTracker;
 use App\Services\Ai\EvaluationPromptBuilder;
 use App\Services\Ai\InterviewEvaluator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -50,6 +51,7 @@ class InterviewEvaluatorTest extends TestCase
         $evaluator = new InterviewEvaluator(
             new FakeAiProvider($rawJson),
             new EvaluationPromptBuilder,
+            new AiUsageTracker,
         );
 
         $interview = $this->makeInterviewWithTranscript();
@@ -74,6 +76,7 @@ class InterviewEvaluatorTest extends TestCase
         $evaluator = new InterviewEvaluator(
             new FakeAiProvider($rawJson),
             new EvaluationPromptBuilder,
+            new AiUsageTracker,
         );
 
         $interview = $this->makeInterviewWithTranscript();
@@ -98,6 +101,7 @@ class InterviewEvaluatorTest extends TestCase
         $evaluator = new InterviewEvaluator(
             new FakeAiProvider($rawJson),
             new EvaluationPromptBuilder,
+            new AiUsageTracker,
         );
 
         $interview = $this->makeInterviewWithTranscript();
@@ -113,6 +117,7 @@ class InterviewEvaluatorTest extends TestCase
         $evaluator = new InterviewEvaluator(
             new FakeAiProvider('Bu, JSON deyil, sadəcə sərbəst mətndir.'),
             new EvaluationPromptBuilder,
+            new AiUsageTracker,
         );
 
         $interview = $this->makeInterviewWithTranscript();
@@ -131,6 +136,7 @@ class InterviewEvaluatorTest extends TestCase
         $evaluator = new InterviewEvaluator(
             new FakeAiProvider(''),
             new EvaluationPromptBuilder,
+            new AiUsageTracker,
         );
 
         $interview = $this->makeInterviewWithTranscript();
@@ -153,6 +159,7 @@ class InterviewEvaluatorTest extends TestCase
                 'recommended_topics' => [],
             ])),
             new EvaluationPromptBuilder,
+            new AiUsageTracker,
         );
         $firstEvaluator->evaluate($interview);
 
@@ -166,6 +173,7 @@ class InterviewEvaluatorTest extends TestCase
                 'recommended_topics' => [],
             ])),
             new EvaluationPromptBuilder,
+            new AiUsageTracker,
         );
         $secondEvaluator->evaluate($interview->fresh());
 

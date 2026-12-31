@@ -85,7 +85,7 @@ class ProductionSecurityTest extends TestCase
     {
         $this->app->bind(TextToSpeechInterface::class, fn () => new class implements TextToSpeechInterface
         {
-            public function synthesize(string $text): string
+            public function synthesize(string $text, string $language = 'en', string $voice = 'female'): string
             {
                 return 'RIFF_FAKE_WAV';
             }

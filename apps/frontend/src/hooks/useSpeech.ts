@@ -17,10 +17,15 @@ export function useSpeech(options?: { language?: InterviewLanguage; onIdle?: () 
   const sessionRef = useRef(0)
   const queueRef = useRef<Promise<string | null>[]>([])
   const drainingRef = useRef(false)
-  const languageRef = useRef<InterviewLanguage>(options?.language ?? 'en')
-  languageRef.current = options?.language ?? 'en'
-  const onIdleRef = useRef(options?.onIdle)
-  onIdleRef.current = options?.onIdle
+  const language = options?.language ?? 'en'
+  const onIdle = options?.onIdle
+  const languageRef = useRef<InterviewLanguage>(language)
+  const onIdleRef = useRef(onIdle)
+
+  useEffect(() => {
+    languageRef.current = language
+    onIdleRef.current = onIdle
+  }, [language, onIdle])
 
   const releaseActiveUrl = useCallback(() => {
     if (activeUrlRef.current) {

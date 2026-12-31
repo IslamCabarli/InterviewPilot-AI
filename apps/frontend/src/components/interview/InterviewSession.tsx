@@ -80,7 +80,9 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   const { data: billing } = useBillingStatus()
   const canUseVoice = billing?.limits.voice ?? false
   const canUseVoiceRef = useRef(canUseVoice)
-  canUseVoiceRef.current = canUseVoice
+  useEffect(() => {
+    canUseVoiceRef.current = canUseVoice
+  }, [canUseVoice])
 
   const { isRecording, stream, startRecording, stopRecording } = useAudioRecorder()
   const autoListenRef = useRef<() => void>(() => {})
@@ -323,20 +325,22 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
     }
   }
 
-  autoListenRef.current = () => {
-    if (
-      canUseVoice &&
-      voiceEnabled &&
-      handsFree &&
-      !isThinking &&
-      !isRecording &&
-      !isTranscribing &&
-      currentQuestionId !== null &&
-      composerMode === 'text'
-    ) {
-      void startHandsFreeRecording()
+  useEffect(() => {
+    autoListenRef.current = () => {
+      if (
+        canUseVoice &&
+        voiceEnabled &&
+        handsFree &&
+        !isThinking &&
+        !isRecording &&
+        !isTranscribing &&
+        currentQuestionId !== null &&
+        composerMode === 'text'
+      ) {
+        void startHandsFreeRecording()
+      }
     }
-  }
+  })
 
   const handleMicClick = async () => {
     if (isRecording) {
