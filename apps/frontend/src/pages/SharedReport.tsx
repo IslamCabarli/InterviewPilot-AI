@@ -42,8 +42,15 @@ export default function SharedReport() {
     document.title = `${data.candidate_name} · ${typeLabel} (${scorePart}) — InterviewPilot AI`
 
     const ogImage = document.head.querySelector<HTMLMetaElement>('meta[property="og:image"]')
+    const previousOgImage = ogImage?.getAttribute('content') ?? null
     if (ogImage && data.og_image_url) {
       ogImage.setAttribute('content', data.og_image_url)
+    }
+
+    return () => {
+      if (ogImage && previousOgImage !== null) {
+        ogImage.setAttribute('content', previousOgImage)
+      }
     }
   }, [data, copy.completedShort])
 
@@ -56,11 +63,13 @@ export default function SharedReport() {
 
   const score = data?.interview.overall_score ?? null
   const verdict = score !== null ? getVerdict(score) : null
-  const completedDate = data?.interview.completed_at
-    ? new Intl.DateTimeFormat(INTL_LOCALES[locale], { dateStyle: 'medium' }).format(
-        new Date(data.interview.completed_at),
-      )
-    : null
+  const completedDate = (() => {
+    const raw = data?.interview.completed_at
+    if (!raw) return null
+    const parsed = new Date(raw)
+    if (Number.isNaN(parsed.getTime())) return null
+    return new Intl.DateTimeFormat(INTL_LOCALES[locale], { dateStyle: 'medium' }).format(parsed)
+  })()
   const linkedInShareUrl = data?.share_url
     ? `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(data.share_url)}`
     : null
