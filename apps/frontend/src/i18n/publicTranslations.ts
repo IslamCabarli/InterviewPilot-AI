@@ -230,7 +230,7 @@ export interface PublicPageTranslations {
   }
 }
 
-const CONTACT_EMAIL = 'islamcabarli7@gmail.com'
+const CONTACT_EMAIL = 'aipilotinterview@gmail.com'
 
 export const PUBLIC_TRANSLATIONS: Record<PublicLocale, PublicPageTranslations> = {
   az: {

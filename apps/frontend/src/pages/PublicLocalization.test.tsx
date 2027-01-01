@@ -37,7 +37,7 @@ describe('Public & Auth pages localization (AZ / EN / RU)', () => {
     const { unmount } = renderWithProviders(<Terms />, { route: '/terms' })
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Terms of Service')
     expect(screen.getByText('5. Refund Policy')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'islamcabarli7@gmail.com' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'aipilotinterview@gmail.com' })).toBeInTheDocument()
     unmount()
 
     useLocaleStore.getState().setLocale('ru')
