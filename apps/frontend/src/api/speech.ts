@@ -12,6 +12,7 @@ function filenameForAudio(mimeType: string): string {
 export const transcribeAudio = async (
   audioBlob: Blob,
   language?: 'az' | 'en' | 'ru',
+  signal?: AbortSignal,
 ): Promise<string> => {
   const formData = new FormData()
   formData.append('audio', audioBlob, filenameForAudio(audioBlob.type))
@@ -23,6 +24,7 @@ export const transcribeAudio = async (
     headers: {
       'Content-Type': 'multipart/form-data',
     },
+    signal,
   })
 
   return res.data.text
@@ -32,6 +34,7 @@ export const synthesizeSpeech = async (
   text: string,
   language: 'az' | 'en' | 'ru' = 'en',
   voice: 'female' | 'male' = 'female',
+  signal?: AbortSignal,
 ): Promise<string> => {
   const res = await api.post('/speech/synthesize', {
     text,
@@ -39,6 +42,7 @@ export const synthesizeSpeech = async (
     voice,
   }, {
     responseType: 'blob',
+    signal,
   })
 
   return URL.createObjectURL(res.data)

@@ -15,6 +15,8 @@ export function useSpeech(options?: { language?: InterviewLanguage; onIdle?: () 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const activeUrlRef = useRef<string | null>(null)
   const sessionRef = useRef(0)
+  const abortControllerRef = useRef<AbortController | null>(null)
+  const resolvePlayRef = useRef<(() => void) | null>(null)
   const queueRef = useRef<Promise<string | null>[]>([])
   const drainingRef = useRef(false)
   const language = options?.language ?? 'en'
@@ -36,8 +38,12 @@ export function useSpeech(options?: { language?: InterviewLanguage; onIdle?: () 
 
   const teardown = useCallback(() => {
     sessionRef.current += 1
+    abortControllerRef.current?.abort()
+    abortControllerRef.current = null
     queueRef.current = []
     drainingRef.current = false
+    const pendingResolve = resolvePlayRef.current
+    resolvePlayRef.current = null
     if (audioRef.current) {
       audioRef.current.onended = null
       audioRef.current.onerror = null
@@ -45,6 +51,7 @@ export function useSpeech(options?: { language?: InterviewLanguage; onIdle?: () 
       audioRef.current.removeAttribute('src')
     }
     releaseActiveUrl()
+    pendingResolve?.()
   }, [releaseActiveUrl])
 
   const getAudio = useCallback(() => {
@@ -75,13 +82,33 @@ export function useSpeech(options?: { language?: InterviewLanguage; onIdle?: () 
         audio.src = url
         audio.playbackRate = useVoicePreference.getState().speed
 
-        const finish = () => {
-          audio.onended = null
-          audio.onerror = null
-          releaseActiveUrl()
+        let settled = false
+        const settle = () => {
+          if (settled) return
+          settled = true
+          if (resolvePlayRef.current === settle) {
+            resolvePlayRef.current = null
+          }
           resolve()
         }
 
+        const finish = () => {
+          if (sessionId !== sessionRef.current) {
+            URL.revokeObjectURL(url)
+            settle()
+            return
+          }
+          audio.onended = null
+          audio.onerror = null
+          if (activeUrlRef.current === url) {
+            releaseActiveUrl()
+          } else {
+            URL.revokeObjectURL(url)
+          }
+          settle()
+        }
+
+        resolvePlayRef.current = settle
         audio.onended = finish
         audio.onerror = finish
 
@@ -135,8 +162,12 @@ export function useSpeech(options?: { language?: InterviewLanguage; onIdle?: () 
       if (!useVoicePreference.getState().enabled || !cleaned) return
 
       const sessionId = sessionRef.current
+      if (!abortControllerRef.current || abortControllerRef.current.signal.aborted) {
+        abortControllerRef.current = new AbortController()
+      }
+      const { signal } = abortControllerRef.current
       const voiceGender = useVoicePreference.getState().voiceGender
-      const fetchPromise = synthesizeSpeech(cleaned, languageRef.current, voiceGender)
+      const fetchPromise = synthesizeSpeech(cleaned, languageRef.current, voiceGender, signal)
         .then((url) => {
           if (sessionId !== sessionRef.current) {
             URL.revokeObjectURL(url)
