@@ -9,6 +9,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
@@ -183,6 +184,7 @@ class AuthController extends Controller
     {
         $user = $request->user();
         $user->tokens()->delete();
+        $this->purgeUserSessions($user);
         $this->endStatefulSession($request);
 
         Log::channel('security')->info('User logged out from all devices', [
@@ -250,8 +252,9 @@ class AuthController extends Controller
                     'remember_token' => Str::random(60),
                 ])->save();
 
-                // Köhnə tokenləri dərhal ləğv et
+                // Köhnə tokenləri və aktiv web sessiyalarını dərhal ləğv et
                 $user->tokens()->delete();
+                $this->purgeUserSessions($user);
 
                 event(new PasswordReset($user));
             }
@@ -386,5 +389,20 @@ class AuthController extends Controller
             $request->session()->invalidate();
             $request->session()->regenerateToken();
         }
+    }
+
+    private function purgeUserSessions(User $user): void
+    {
+        if (config('session.driver') !== 'database') {
+            return;
+        }
+
+        $table = (string) config('session.table', 'sessions');
+        $connection = config('session.connection');
+
+        DB::connection($connection)
+            ->table($table)
+            ->where('user_id', $user->id)
+            ->delete();
     }
 }
