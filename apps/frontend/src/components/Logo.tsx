@@ -21,7 +21,7 @@ export default function Logo({ className, to = '/' }: { className?: string; to?:
         width={36}
         height={36}
         decoding="async"
-        className="h-9 w-9 rounded-xl object-cover ring-1 ring-border/80 shadow-xs transition-transform duration-200 group-hover:scale-[1.04] group-hover:ring-accent/60 dark:ring-white/10"
+        className="h-9 w-9 object-contain transition-transform duration-200 group-hover:scale-[1.06]"
       />
     </Link>
   )

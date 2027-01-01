@@ -159,6 +159,9 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
     },
   })
 
+  const [isFinishing, setIsFinishing] = useState(false)
+  const isCompletingRef = useRef(false)
+
   const completeMutation = useMutation({
     mutationFn: () => completeInterview(seed.interviewId),
     onSuccess: () => {
@@ -169,9 +172,24 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
       navigate(`/interviews/${seed.interviewId}/report`)
     },
     onError: (error) => {
+      isCompletingRef.current = false
+      setIsFinishing(false)
       toast.error(getApiErrorMessage(error, t.interview.toastCompleteError))
     },
   })
+
+  const isCompleting = isFinishing || completeMutation.isPending || completeMutation.isSuccess
+
+  const handleCompleteInterview = () => {
+    if (isCompletingRef.current) return
+    isCompletingRef.current = true
+    setIsFinishing(true)
+    stopSpeaking()
+    if (isRecording) {
+      void stopRecording().catch(() => {})
+    }
+    completeMutation.mutate()
+  }
 
   useEffect(() => {
     const echo = createEcho()
@@ -240,11 +258,12 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
     currentQuestionId !== null &&
     !isThinking &&
     !isRecording &&
-    !isTranscribing
+    !isTranscribing &&
+    !isCompleting
 
   const sendContent = (rawContent: string) => {
     const content = rawContent.trim()
-    if (!content || currentQuestionId === null) return
+    if (!content || currentQuestionId === null || isCompletingRef.current) return
 
     streamSpeechRef.current = { buffer: '', streamedAny: false }
     stopSpeaking()
@@ -294,8 +313,10 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   const finishRecordingAndTranscribe = async (autoSend = false) => {
     try {
       const audio = await stopRecording()
+      if (isCompletingRef.current) return
       setIsTranscribing(true)
       const text = (await transcribeAudio(audio)).trim()
+      if (isCompletingRef.current) return
 
       if (text) {
         if (autoSend && currentQuestionId !== null) {
@@ -307,13 +328,16 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
         toast.info(t.interview.toastSpeechUnrecognized)
       }
     } catch (error) {
-      toast.error(getApiErrorMessage(error, t.interview.toastTranscribeError))
+      if (!isCompletingRef.current) {
+        toast.error(getApiErrorMessage(error, t.interview.toastTranscribeError))
+      }
     } finally {
       setIsTranscribing(false)
     }
   }
 
   const startHandsFreeRecording = async () => {
+    if (isCompletingRef.current) return
     try {
       stopSpeaking()
       await startRecording({
@@ -336,6 +360,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
         !isThinking &&
         !isRecording &&
         !isTranscribing &&
+        !isCompleting &&
         currentQuestionId !== null &&
         composerMode === 'text'
       ) {
@@ -345,6 +370,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   })
 
   const handleMicClick = async () => {
+    if (isCompletingRef.current || isCompleting) return
     if (isRecording) {
       await finishRecordingAndTranscribe(handsFree)
       return
@@ -389,6 +415,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                 size="sm"
                 className="gap-1 px-2 text-xs"
                 onClick={toggleHandsFree}
+                disabled={isCompleting}
                 aria-label={t.interview.handsFreeAria}
                 aria-pressed={handsFree}
                 title={t.interview.handsFreeTitle}
@@ -403,6 +430,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                 size="sm"
                 className="px-2 font-mono text-xs"
                 onClick={cycleVoiceSpeed}
+                disabled={isCompleting}
                 aria-label={t.interview.speechSpeedAria}
                 title={t.interview.speechSpeedTitle}
               >
@@ -415,6 +443,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                 size="sm"
                 className="w-8 px-0"
                 onClick={toggleVoice}
+                disabled={isCompleting}
                 aria-label={t.interview.aiVoiceToggleAria}
                 aria-pressed={voiceEnabled}
                 title={voiceEnabled ? t.interview.aiVoiceMuteTitle : t.interview.aiVoiceUnmuteTitle}
@@ -430,10 +459,10 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
               variant="secondary"
               size="sm"
               onClick={() => setConfirmOpen(true)}
-              disabled={isThinking || isRecording}
+              disabled={isThinking || isRecording || isTranscribing || isCompleting}
               loading={completeMutation.isPending}
             >
-              {completeMutation.isPending ? (
+              {isCompleting ? (
                 t.interview.evaluating
               ) : (
                 <>
@@ -478,8 +507,9 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                 type="button"
                 role="tab"
                 aria-selected={composerMode === 'text'}
+                disabled={isCompleting}
                 onClick={() => setComposerMode('text')}
-                className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`rounded px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                   composerMode === 'text'
                     ? 'bg-accent text-accent-foreground'
                     : 'text-text-secondary hover:text-text-primary'
@@ -491,8 +521,9 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                 type="button"
                 role="tab"
                 aria-selected={composerMode === 'code'}
+                disabled={isCompleting}
                 onClick={() => setComposerMode('code')}
-                className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                   composerMode === 'code'
                     ? 'bg-accent text-accent-foreground'
                     : 'text-text-secondary hover:text-text-primary'
@@ -507,8 +538,9 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
               <select
                 aria-label={t.interview.codeLanguageAria}
                 value={codeLang}
+                disabled={isCompleting}
                 onChange={(event) => setCodeLang(event.target.value)}
-                className="rounded-md border border-border bg-surface px-2 py-1 font-mono text-xs text-text-primary"
+                className="rounded-md border border-border bg-surface px-2 py-1 font-mono text-xs text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {CODE_LANGUAGES.map((lang) => (
                   <option key={lang.value} value={lang.value}>
@@ -526,19 +558,21 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                 rows={7}
                 spellCheck={false}
                 value={codeValue}
+                disabled={isCompleting}
                 onChange={(event) => setCodeValue(event.target.value)}
                 onKeyDown={handleCodeKeyDown}
-                placeholder={t.interview.codePlaceholder}
-                className="w-full resize-y rounded-md border border-border bg-[#0e0f12] p-3 font-mono text-xs leading-relaxed text-[#ececee] placeholder:text-[#656a73] focus:border-accent focus:outline-none"
+                placeholder={isCompleting ? t.interview.evaluating : t.interview.codePlaceholder}
+                className="w-full resize-y rounded-md border border-border bg-[#0e0f12] p-3 font-mono text-xs leading-relaxed text-[#ececee] placeholder:text-[#656a73] focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
               />
               <div className="flex items-center justify-between gap-2">
                 <input
                   type="text"
                   aria-label={t.interview.codeNoteAria}
                   value={input}
+                  disabled={isCompleting}
                   onChange={(event) => setInput(event.target.value)}
                   placeholder={t.interview.codeNotePlaceholder}
-                  className="min-w-0 flex-1 rounded-md border border-border bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none"
+                  className="min-w-0 flex-1 rounded-md border border-border bg-surface px-3 py-2 text-xs text-text-primary placeholder:text-text-secondary focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                 />
                 <Button onClick={handleSend} disabled={!canSend} aria-label={t.interview.sendCode}>
                   <Send className="h-4 w-4" aria-hidden />
@@ -552,6 +586,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                 <MicButton
                   isRecording={isRecording}
                   isProcessing={isTranscribing}
+                  disabled={isCompleting || isThinking}
                   onClick={handleMicClick}
                 />
               )}
@@ -569,15 +604,17 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
                     aria-label={t.interview.answerAria}
                     rows={2}
                     value={input}
-                    disabled={isTranscribing}
+                    disabled={isTranscribing || isCompleting}
                     onChange={(event) => setInput(event.target.value)}
                     onKeyDown={handleKeyDown}
                     placeholder={
-                      isTranscribing
-                        ? t.interview.transcribingPlaceholder
-                        : canUseVoice
-                          ? t.interview.textVoicePlaceholder
-                          : t.interview.textOnlyPlaceholder
+                      isCompleting
+                        ? t.interview.evaluating
+                        : isTranscribing
+                          ? t.interview.transcribingPlaceholder
+                          : canUseVoice
+                            ? t.interview.textVoicePlaceholder
+                            : t.interview.textOnlyPlaceholder
                     }
                   />
                 )}
@@ -600,7 +637,14 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
           </p>
         </div>
 
-        <Modal open={confirmOpen} onClose={() => setConfirmOpen(false)} title={t.interview.finishModalTitle}>
+        <Modal
+          open={confirmOpen}
+          onClose={() => {
+            if (!isCompleting) setConfirmOpen(false)
+          }}
+          dismissible={!isCompleting}
+          title={t.interview.finishModalTitle}
+        >
           <p className="text-sm leading-relaxed text-text-secondary">
             {answeredCount === 0 ? t.interview.finishModalNoAnswers : t.interview.finishModalDefault}
           </p>
@@ -608,11 +652,15 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
             <Button
               variant="ghost"
               onClick={() => setConfirmOpen(false)}
-              disabled={completeMutation.isPending}
+              disabled={isCompleting}
             >
               {t.common.continue}
             </Button>
-            <Button onClick={() => completeMutation.mutate()} loading={completeMutation.isPending}>
+            <Button
+              onClick={handleCompleteInterview}
+              disabled={isCompleting}
+              loading={completeMutation.isPending}
+            >
               {t.interview.finishModalConfirm}
             </Button>
           </div>

@@ -7,9 +7,10 @@ interface ModalProps {
   onClose: () => void
   title: string
   children: ReactNode
+  dismissible?: boolean
 }
 
-export default function Modal({ open, onClose, title, children }: ModalProps) {
+export default function Modal({ open, onClose, title, children, dismissible = true }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const { t } = usePublicTranslations()
@@ -25,9 +26,14 @@ export default function Modal({ open, onClose, title, children }: ModalProps) {
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onCancel={(e) => {
+        if (!dismissible) e.preventDefault()
+      }}
+      onClose={() => {
+        if (dismissible) onClose()
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose()
+        if (dismissible && e.target === ref.current) onClose()
       }}
       className="m-auto w-full max-w-md rounded-lg border border-border bg-surface p-0 text-text-primary backdrop:bg-black/40"
     >
@@ -38,9 +44,12 @@ export default function Modal({ open, onClose, title, children }: ModalProps) {
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              if (dismissible) onClose()
+            }}
+            disabled={!dismissible}
             aria-label={t.a11y.close}
-            className="text-text-secondary transition-colors hover:text-text-primary"
+            className="text-text-secondary transition-colors hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
