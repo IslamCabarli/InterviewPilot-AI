@@ -79,12 +79,30 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   const bottomRef = useRef<HTMLDivElement>(null)
   const streamSpeechRef = useRef({ buffer: '', streamedAny: false })
   const resumedRef = useRef(false)
+  const initialSpokenRef = useRef(false)
+  const mountedRef = useRef(true)
+  const transcribeAbortRef = useRef<AbortController | null>(null)
+  const currentQuestionIdRef = useRef<number | null>(currentQuestionId)
+  const messagesLengthRef = useRef(messages.length)
   const { data: billing } = useBillingStatus()
   const canUseVoice = billing?.limits.voice ?? false
   const canUseVoiceRef = useRef(canUseVoice)
   useEffect(() => {
     canUseVoiceRef.current = canUseVoice
   }, [canUseVoice])
+  useEffect(() => {
+    currentQuestionIdRef.current = currentQuestionId
+  }, [currentQuestionId])
+  useEffect(() => {
+    messagesLengthRef.current = messages.length
+  }, [messages.length])
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      transcribeAbortRef.current?.abort()
+    }
+  }, [])
 
   const { isRecording, stream, startRecording, stopRecording } = useAudioRecorder()
   const autoListenRef = useRef<() => void>(() => {})
@@ -128,12 +146,20 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   }
 
   const answerMutation = useMutation({
-    mutationFn: ({ questionId, content }: { questionId: number; content: string }) =>
-      submitAnswer(seed.interviewId, questionId, content),
+    mutationFn: ({
+      questionId,
+      content,
+    }: {
+      questionId: number
+      content: string
+      rollbackMode?: 'text' | 'code'
+      rollbackNote?: string
+      rollbackCode?: string
+    }) => submitAnswer(seed.interviewId, questionId, content),
     onSuccess: ({ question }) => {
       applyAiQuestion(question)
     },
-    onError: (error, { content }) => {
+    onError: (error, { content, rollbackMode, rollbackNote, rollbackCode }) => {
       setStreamingText('')
       streamSpeechRef.current = { buffer: '', streamedAny: false }
       stopSpeaking()
@@ -141,7 +167,12 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
         const last = prev[prev.length - 1]
         return last?.role === 'user' && last.content === content ? prev.slice(0, -1) : prev
       })
-      setInput((current) => (current.trim() ? current : content))
+      if (rollbackMode === 'code') {
+        if (rollbackCode) setCodeValue((current) => (current.trim() ? current : rollbackCode))
+        if (rollbackNote) setInput((current) => (current.trim() ? current : rollbackNote))
+      } else {
+        setInput((current) => (current.trim() ? current : content))
+      }
       toast.error(getApiErrorMessage(error, t.interview.toastSendError))
     },
   })
@@ -231,7 +262,15 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   }, [seed.needsResume, resumeMutation])
 
   useEffect(() => {
-    if (!seed.speakInitial || !canUseVoice) return
+    if (
+      !seed.speakInitial ||
+      !canUseVoice ||
+      initialSpokenRef.current ||
+      messagesLengthRef.current !== seed.messages.length
+    ) {
+      return
+    }
+    initialSpokenRef.current = true
     const last = seed.messages[seed.messages.length - 1]
     if (last?.role === 'ai') speak(last.content)
   }, [seed, speak, canUseVoice])
@@ -263,27 +302,36 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
     !isTranscribing &&
     !isCompleting
 
-  const sendContent = (rawContent: string) => {
+  const sendContent = (
+    rawContent: string,
+    rollback?: { rollbackMode: 'text' | 'code'; rollbackNote?: string; rollbackCode?: string },
+  ) => {
     const content = rawContent.trim()
-    if (!content || currentQuestionId === null || isCompletingRef.current) return
+    const activeQuestionId = currentQuestionIdRef.current
+    if (!content || activeQuestionId === null || isCompletingRef.current || !mountedRef.current) return
 
     streamSpeechRef.current = { buffer: '', streamedAny: false }
     stopSpeaking()
     setMessages((prev) => [...prev, { role: 'user', content }])
     setInput('')
     setCodeValue('')
-    answerMutation.mutate({ questionId: currentQuestionId, content })
+    answerMutation.mutate({ questionId: activeQuestionId, content, ...rollback })
   }
 
   const handleSend = () => {
     if (!canSend) return
     if (composerMode === 'code') {
-      const fenced = `\`\`\`${codeLang}\n${codeValue.trimEnd()}\n\`\`\``
-      const note = input.trim()
-      sendContent(note ? `${note}\n\n${fenced}` : fenced)
+      const rawCode = codeValue
+      const rawNote = input.trim()
+      const fenced = `\`\`\`${codeLang}\n${rawCode.trimEnd()}\n\`\`\``
+      sendContent(rawNote ? `${rawNote}\n\n${fenced}` : fenced, {
+        rollbackMode: 'code',
+        rollbackNote: rawNote,
+        rollbackCode: rawCode,
+      })
       return
     }
-    sendContent(input)
+    sendContent(input, { rollbackMode: 'text' })
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -315,18 +363,21 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
   const finishRecordingAndTranscribe = async (autoSend = false) => {
     try {
       const audio = await stopRecording()
-      if (isCompletingRef.current) return
+      if (!mountedRef.current || isCompletingRef.current) return
       if (audio.size < 1000) {
         toast.info(t.interview.toastSpeechUnrecognized)
         return
       }
       setIsTranscribing(true)
-      const text = (await transcribeAudio(audio, seed.language ?? 'en')).trim()
-      if (isCompletingRef.current) return
+      transcribeAbortRef.current?.abort()
+      const controller = new AbortController()
+      transcribeAbortRef.current = controller
+      const text = (await transcribeAudio(audio, seed.language ?? 'en', controller.signal)).trim()
+      if (!mountedRef.current || isCompletingRef.current) return
 
       if (text) {
-        if (autoSend && currentQuestionId !== null) {
-          sendContent(text)
+        if (autoSend && currentQuestionIdRef.current !== null) {
+          sendContent(text, { rollbackMode: 'text' })
         } else {
           setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text))
         }
@@ -334,26 +385,35 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
         toast.info(t.interview.toastSpeechUnrecognized)
       }
     } catch (error) {
-      if (!isCompletingRef.current) {
+      if (mountedRef.current && !isCompletingRef.current) {
         toast.error(getApiErrorMessage(error, t.interview.toastTranscribeError))
       }
     } finally {
-      setIsTranscribing(false)
+      if (mountedRef.current) {
+        setIsTranscribing(false)
+      }
     }
   }
 
+  const finishRecordingRef = useRef(finishRecordingAndTranscribe)
+  useEffect(() => {
+    finishRecordingRef.current = finishRecordingAndTranscribe
+  })
+
   const startHandsFreeRecording = async () => {
-    if (isCompletingRef.current) return
+    if (!mountedRef.current || isCompletingRef.current) return
     try {
       stopSpeaking()
       await startRecording({
         silenceMs: 2200,
         onSilence: () => {
-          void finishRecordingAndTranscribe(true)
+          void finishRecordingRef.current(true)
         },
       })
     } catch {
-      toast.error(t.interview.toastMicError)
+      if (mountedRef.current) {
+        toast.error(t.interview.toastMicError)
+      }
     }
   }
 
