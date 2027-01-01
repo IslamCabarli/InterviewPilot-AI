@@ -9,6 +9,10 @@ www.{$DOMAIN} {
 {$DOMAIN} {
     encode zstd gzip
 
+    request_body {
+        max_size 26MB
+    }
+
     header {
         Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
         X-Content-Type-Options "nosniff"
@@ -18,8 +22,8 @@ www.{$DOMAIN} {
         -Server
     }
 
-    # Reverb WebSocket traffic
-    @reverb path /app/* /apps/*
+    # Reverb WebSocket traffic (client WS only; server broadcasts stay on internal Docker network)
+    @reverb path /app/*
     handle @reverb {
         reverse_proxy reverb:8080
     }
