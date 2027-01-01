@@ -1,5 +1,6 @@
 import { ArrowUpRight, Plus } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
+import { LANDING_CONTENT } from '../../data/landingContent'
 import { useAppTranslations } from '../../i18n/useAppTranslations'
 import { cn } from '../../lib/cn'
 import { GITHUB_URL } from '../../lib/links'
@@ -9,8 +10,9 @@ import { getNavItems } from './navItems'
 
 export default function Sidebar() {
   const { pathname } = useLocation()
-  const { t } = useAppTranslations()
+  const { locale, t } = useAppTranslations()
   const navItems = getNavItems(t)
+  const supportNav = LANDING_CONTENT[locale].nav
 
   return (
     <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-surface md:flex">
@@ -61,17 +63,25 @@ export default function Sidebar() {
         </ul>
       </nav>
 
-      <div className="border-t border-border px-5 py-4">
-        <a
-          href={GITHUB_URL}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 text-xs text-text-secondary transition-colors hover:text-text-primary"
-        >
-          GitHub
-          <ArrowUpRight className="h-3 w-3" aria-hidden />
-        </a>
-        <p className="mt-1 font-mono text-[11px] text-text-secondary">{t.common.openSourceMit}</p>
+      <div className="space-y-2 border-t border-border px-5 py-4">
+        <div className="flex flex-col gap-1.5 text-xs text-text-secondary">
+          <Link to="/troubleshooting" className="transition-colors hover:text-text-primary">
+            {supportNav.troubleshooting}
+          </Link>
+          <Link to="/contact" className="transition-colors hover:text-text-primary">
+            {supportNav.contact}
+          </Link>
+          <a
+            href={GITHUB_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 transition-colors hover:text-text-primary"
+          >
+            GitHub
+            <ArrowUpRight className="h-3 w-3" aria-hidden />
+          </a>
+        </div>
+        <p className="font-mono text-[11px] text-text-secondary">{t.common.openSourceMit}</p>
       </div>
     </aside>
   )

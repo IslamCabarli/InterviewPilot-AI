@@ -207,6 +207,50 @@ const staticRouteConfigs: RouteSeoConfig[] = [
     canonical: true,
   },
   {
+    path: '/troubleshooting',
+    copy: {
+      az: {
+        title: `Troubleshooting · ${SITE_NAME}`,
+        description:
+          'InterviewPilot AI-də mikrofon, səsli müsahibə (STT/TTS), hesab girişi, CV yükləmə və Pro plan problemlərinin həll yolları.',
+      },
+      en: {
+        title: `Troubleshooting · ${SITE_NAME}`,
+        description:
+          'Step-by-step troubleshooting guide for microphone, voice AI playback, interview resume, account verification, and CV upload on InterviewPilot AI.',
+      },
+      ru: {
+        title: `Решение проблем · ${SITE_NAME}`,
+        description:
+          'Пошаговое руководство по решению проблем с микрофоном, озвучкой ИИ, входом в аккаунт и загрузкой резюме в InterviewPilot AI.',
+      },
+    },
+    robots: INDEX_ROBOTS,
+    canonical: true,
+  },
+  {
+    path: '/contact',
+    copy: {
+      az: {
+        title: `Əlaqə və İradlar · ${SITE_NAME}`,
+        description:
+          'InterviewPilot AI komandasına irad, texniki problem, təklif və ya sualınızı birbaşa göndərin.',
+      },
+      en: {
+        title: `Contact & Feedback · ${SITE_NAME}`,
+        description:
+          'Contact the InterviewPilot AI team directly to report bugs, share feedback, or ask about Pro plans.',
+      },
+      ru: {
+        title: `Контакты и отзывы · ${SITE_NAME}`,
+        description:
+          'Свяжитесь с командой InterviewPilot AI напрямую: сообщите об ошибке, оставьте замечание или задайте вопрос.',
+      },
+    },
+    robots: INDEX_ROBOTS,
+    canonical: true,
+  },
+  {
     path: '/login',
     copy: {
       az: {
@@ -429,6 +473,8 @@ export const PUBLIC_SITEMAP_ROUTES: {
     priority: '0.8',
   })),
   { path: '/pricing', changefreq: 'monthly', priority: '0.8' },
+  { path: '/troubleshooting', changefreq: 'monthly', priority: '0.6' },
+  { path: '/contact', changefreq: 'monthly', priority: '0.6' },
   { path: '/privacy', changefreq: 'monthly', priority: '0.4' },
   { path: '/terms', changefreq: 'monthly', priority: '0.4' },
 ]

@@ -4,6 +4,7 @@ import { GuestRoute } from './auth/GuestRoute'
 import { ProtectedRoute } from './auth/ProtectedRoute'
 import Layout from './components/Layout'
 import LoadingScreen from './components/LoadingScreen'
+import Contact from './pages/Contact'
 import Landing from './pages/Landing'
 import NotFound from './pages/NotFound'
 import Pricing from './pages/Pricing'
@@ -12,6 +13,7 @@ import QuestionGuidePage from './pages/QuestionGuidePage'
 import QuestionsHub from './pages/QuestionsHub'
 import Terms from './pages/Terms'
 import TrackLanding from './pages/TrackLanding'
+import Troubleshooting from './pages/Troubleshooting'
 
 const Login = lazy(() => import('./pages/Login'))
 const Register = lazy(() => import('./pages/Register'))
@@ -47,6 +49,8 @@ export default function App() {
         <Route path="/pricing" element={<Pricing />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
+        <Route path="/troubleshooting" element={<Troubleshooting />} />
+        <Route path="/contact" element={<Contact />} />
         <Route path="/share/:token" element={<SharedReport />} />
 
         <Route element={<ProtectedRoute />}>

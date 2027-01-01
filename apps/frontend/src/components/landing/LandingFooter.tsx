@@ -95,6 +95,16 @@ export default function LandingFooter({ locale }: { locale?: PublicLocale }) {
                 </Link>
               </li>
               <li>
+                <Link to="/troubleshooting" className="transition-colors hover:text-text-primary">
+                  {copy.troubleshooting}
+                </Link>
+              </li>
+              <li>
+                <Link to="/contact" className="transition-colors hover:text-text-primary">
+                  {copy.contact}
+                </Link>
+              </li>
+              <li>
                 <a
                   href={GITHUB_URL}
                   target="_blank"

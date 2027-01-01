@@ -52,6 +52,8 @@ export interface LandingLocaleContent {
     start: string
     privacy: string
     terms: string
+    troubleshooting: string
+    contact: string
     copyright: string
     footerTagline: string
     footerResources: string
@@ -115,6 +117,8 @@ export const LANDING_CONTENT: Record<PublicLocale, LandingLocaleContent> = {
       start: 'Başla',
       privacy: 'Məxfilik',
       terms: 'Şərtlər',
+      troubleshooting: 'Troubleshooting',
+      contact: 'Əlaqə / İradlar',
       copyright: 'Bütün hüquqlar qorunur',
       footerTagline:
         'InterviewPilot AI — Səsli AI müsahibəçi, Live Coding və CV-yə uyğun texniki müsahibə hazırlığı.',
@@ -306,6 +310,8 @@ export const LANDING_CONTENT: Record<PublicLocale, LandingLocaleContent> = {
       start: 'Get started',
       privacy: 'Privacy',
       terms: 'Terms',
+      troubleshooting: 'Troubleshooting',
+      contact: 'Contact & Feedback',
       copyright: 'All rights reserved',
       footerTagline:
         'InterviewPilot AI — Voice AI interviewer, Live Coding, and CV-tailored technical interview preparation.',
@@ -492,6 +498,8 @@ export const LANDING_CONTENT: Record<PublicLocale, LandingLocaleContent> = {
       start: 'Начать',
       privacy: 'Конфиденциальность',
       terms: 'Условия',
+      troubleshooting: 'Решение проблем',
+      contact: 'Контакты и отзывы',
       copyright: 'Все права защищены',
       footerTagline:
         'InterviewPilot AI — Голосовой ИИ-интервьюер, Live Coding и подготовка к техническим собеседованиям по вашему CV.',
