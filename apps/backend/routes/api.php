@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BillingController;
+use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\CvController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\GamificationController;
@@ -66,6 +67,9 @@ Route::prefix('public/reports')
         Route::get('/{token}', [SharedReportController::class, 'show']);
         Route::get('/{token}/og.png', [SharedReportController::class, 'ogImage']);
     });
+
+Route::post('/public/contact', [ContactController::class, 'submit'])
+    ->middleware('throttle:5,10');
 
 /*
 |--------------------------------------------------------------------------
