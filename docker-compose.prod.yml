@@ -1,8 +1,20 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-security: &default-security
+  security_opt:
+    - no-new-privileges:true
+
 services:
   caddy:
     image: caddy:2.9-alpine
     container_name: interviewpilot-caddy
     restart: unless-stopped
+    <<: [*default-logging, *default-security]
+    mem_limit: 256m
     ports:
       - "80:80"
       - "443:443"
@@ -14,13 +26,18 @@ services:
       - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    healthcheck:
+      test: ["CMD", "caddy", "version"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     depends_on:
       frontend:
         condition: service_healthy
       backend-nginx:
         condition: service_healthy
       reverb:
-        condition: service_started
+        condition: service_healthy
     networks:
       - edge
       - internal
@@ -29,6 +46,9 @@ services:
     image: postgres:16-alpine
     container_name: interviewpilot-postgres
     restart: unless-stopped
+    <<: [*default-logging, *default-security]
+    shm_size: 256m
+    mem_limit: 1g
     environment:
       POSTGRES_DB: ${DB_DATABASE:-interviewpilot}
       POSTGRES_USER: ${DB_USERNAME:-interviewpilot}
@@ -41,24 +61,26 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - internal
+      - data
 
   redis:
     image: redis:7-alpine
     container_name: interviewpilot-redis
     restart: unless-stopped
+    <<: [*default-logging, *default-security]
+    mem_limit: 512m
     command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set}"]
     volumes:
       - redisdata:/data
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 5
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
     networks:
-      - internal
+      - data
 
   backend:
     build:
@@ -67,6 +89,8 @@ services:
       target: production
     container_name: interviewpilot-backend
     restart: unless-stopped
+    <<: [*default-logging, *default-security]
+    mem_limit: 1g
     env_file:
       - ${ENV_FILE:-.env.production}
     environment:
@@ -83,6 +107,9 @@ services:
       SESSION_DRIVER: redis
       SESSION_SECURE_COOKIE: "true"
       BROADCAST_CONNECTION: reverb
+      REVERB_HOST: reverb
+      REVERB_PORT: "8080"
+      REVERB_SCHEME: http
       WHISPER_URL: http://stt:8001
       PIPER_URL: http://tts:8002
     extra_hosts:
@@ -97,11 +124,14 @@ services:
         condition: service_healthy
     networks:
       - internal
+      - data
 
   backend-nginx:
     image: nginx:1.27-alpine
     container_name: interviewpilot-backend-nginx
     restart: unless-stopped
+    <<: [*default-logging, *default-security]
+    mem_limit: 256m
     volumes:
       - ./deploy/nginx/backend.conf:/etc/nginx/conf.d/default.conf:ro
       - backend_public:/var/www/html/public:ro
@@ -123,6 +153,8 @@ services:
       target: production
     container_name: interviewpilot-reverb
     restart: unless-stopped
+    <<: [*default-logging, *default-security]
+    mem_limit: 512m
     command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
     env_file:
       - ${ENV_FILE:-.env.production}
@@ -151,6 +183,7 @@ services:
       retries: 3
     networks:
       - internal
+      - data
 
   queue:
     build:
@@ -159,6 +192,8 @@ services:
       target: production
     container_name: interviewpilot-queue
     restart: unless-stopped
+    <<: [*default-logging, *default-security]
+    mem_limit: 1g
     command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=180", "--max-time=3600"]
     env_file:
       - ${ENV_FILE:-.env.production}
@@ -174,6 +209,9 @@ services:
       SESSION_DRIVER: redis
       SESSION_SECURE_COOKIE: "true"
       BROADCAST_CONNECTION: reverb
+      REVERB_HOST: reverb
+      REVERB_PORT: "8080"
+      REVERB_SCHEME: http
       WHISPER_URL: http://stt:8001
       PIPER_URL: http://tts:8002
     extra_hosts:
@@ -186,13 +224,14 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "pgrep -f 'artisan queue:work' >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "pgrep -f '[a]rtisan queue:work' >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       start_period: 15s
       retries: 3
     networks:
       - internal
+      - data
 
   scheduler:
     build:
@@ -201,6 +240,8 @@ services:
       target: production
     container_name: interviewpilot-scheduler
     restart: unless-stopped
+    <<: [*default-logging, *default-security]
+    mem_limit: 512m
     command: ["php", "artisan", "schedule:work"]
     env_file:
       - ${ENV_FILE:-.env.production}
@@ -221,13 +262,14 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "pgrep -f 'artisan schedule:work' >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "pgrep -f '[a]rtisan schedule:work' >/dev/null || exit 1"]
       interval: 30s
       timeout: 5s
       start_period: 15s
       retries: 3
     networks:
       - internal
+      - data
 
   frontend:
     build:
@@ -243,6 +285,8 @@ services:
         VITE_REVERB_SCHEME: https
     container_name: interviewpilot-frontend
     restart: unless-stopped
+    <<: [*default-logging, *default-security]
+    mem_limit: 256m
     networks:
       - internal
 
@@ -252,6 +296,7 @@ services:
       dockerfile: Dockerfile
     container_name: interviewpilot-stt
     restart: unless-stopped
+    <<: [*default-logging, *default-security]
     environment:
       APP_ENV: production
       SPEECH_SERVICE_SECRET: ${SPEECH_SERVICE_SECRET:?SPEECH_SERVICE_SECRET must be set}
@@ -274,6 +319,7 @@ services:
       dockerfile: Dockerfile
     container_name: interviewpilot-tts
     restart: unless-stopped
+    <<: [*default-logging, *default-security]
     environment:
       APP_ENV: production
       SPEECH_SERVICE_SECRET: ${SPEECH_SERVICE_SECRET:?SPEECH_SERVICE_SECRET must be set}
@@ -290,6 +336,7 @@ services:
     image: ollama/ollama:0.6.2
     container_name: interviewpilot-ollama
     restart: unless-stopped
+    <<: [*default-logging, *default-security]
     profiles: ["ollama"]
     volumes:
       - ollama_data:/root/.ollama
@@ -308,6 +355,9 @@ networks:
   internal:
     driver: bridge
     internal: false
+  data:
+    driver: bridge
+    internal: true
 
 volumes:
   pgdata:
