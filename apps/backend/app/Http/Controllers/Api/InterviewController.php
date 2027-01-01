@@ -188,13 +188,6 @@ class InterviewController extends Controller
     {
         $this->authorizeInterview($request, $interview);
 
-        if (! $interview->isActive()) {
-            return response()->json([
-                'message' => 'Bu müsahibə artıq tamamlanıb.',
-                'code' => 'interview_not_active',
-            ], 422);
-        }
-
         if ($this->usageTracker->hasExceededDailyLimit($request->user())) {
             return response()->json([
                 'message' => 'Gündəlik AI istifadə limitinə çatdınız. Sabah yenidən davam edə bilərsiniz.',
@@ -211,61 +204,69 @@ class InterviewController extends Controller
             'content' => ['required', 'string', "max:{$maxAnswerChars}"],
         ]);
 
-        $question = Question::where('interview_id', $interview->id)
-            ->findOrFail($validated['question_id']);
+        ignore_user_abort(true);
 
-        if ($question->answer()->exists()) {
+        return Cache::lock("interview:{$interview->id}:mutate", 120)->block(120, function () use ($interview, $validated, $maxQuestions, $maxTranscriptChars) {
+            $interview->refresh();
+
+            if (! $interview->isActive()) {
+                return response()->json([
+                    'message' => 'Bu müsahibə artıq tamamlanıb.',
+                    'code' => 'interview_not_active',
+                ], 422);
+            }
+
+            $question = Question::where('interview_id', $interview->id)
+                ->findOrFail($validated['question_id']);
+
+            if ($question->answer()->exists()) {
+                return response()->json([
+                    'message' => 'Bu suala artıq cavab verilib.',
+                    'code' => 'question_already_answered',
+                ], 422);
+            }
+
+            $currentQuestionCount = $interview->questionCount();
+            if ($currentQuestionCount >= $maxQuestions) {
+                return response()->json([
+                    'message' => 'Müsahibə üçün maksimum sual limitinə çatıldı. Zəhmət olmasa müsahibəni tamamlayın.',
+                    'code' => 'max_questions_reached',
+                ], 422);
+            }
+
+            $existingTranscriptSize = $interview->questions()
+                ->with('answer')
+                ->get()
+                ->reduce(
+                    static fn (int $carry, Question $q): int => $carry + mb_strlen($q->content) + mb_strlen($q->answer?->content ?? ''),
+                    0
+                );
+
+            if ($existingTranscriptSize + mb_strlen($validated['content']) > $maxTranscriptChars) {
+                return response()->json([
+                    'message' => 'Müsahibə mətni maksimum ölçü limitinə çatdı. Zəhmət olmasa müsahibəni tamamlayın.',
+                    'code' => 'transcript_limit_reached',
+                ], 422);
+            }
+
+            DB::transaction(static function () use ($question, $validated): void {
+                Answer::create([
+                    'question_id' => $question->id,
+                    'content' => $validated['content'],
+                ]);
+            });
+
+            $nextQuestion = $this->generateNextQuestionUnlocked($interview, 'answer');
+
             return response()->json([
-                'message' => 'Bu suala artıq cavab verilib.',
-                'code' => 'question_already_answered',
-            ], 422);
-        }
-
-        $currentQuestionCount = $interview->questionCount();
-        if ($currentQuestionCount >= $maxQuestions) {
-            return response()->json([
-                'message' => 'Müsahibə üçün maksimum sual limitinə çatıldı. Zəhmət olmasa müsahibəni tamamlayın.',
-                'code' => 'max_questions_reached',
-            ], 422);
-        }
-
-        $existingTranscriptSize = $interview->questions()
-            ->with('answer')
-            ->get()
-            ->reduce(
-                static fn (int $carry, Question $q): int => $carry + mb_strlen($q->content) + mb_strlen($q->answer?->content ?? ''),
-                0
-            );
-
-        if ($existingTranscriptSize + mb_strlen($validated['content']) > $maxTranscriptChars) {
-            return response()->json([
-                'message' => 'Müsahibə mətni maksimum ölçü limitinə çatdı. Zəhmət olmasa müsahibəni tamamlayın.',
-                'code' => 'transcript_limit_reached',
-            ], 422);
-        }
-
-        Answer::create([
-            'question_id' => $question->id,
-            'content' => $validated['content'],
-        ]);
-
-        $nextQuestion = $this->generateNextQuestion($interview, 'answer');
-
-        return response()->json([
-            'question' => $nextQuestion,
-        ]);
+                'question' => $nextQuestion,
+            ]);
+        });
     }
 
     public function resume(Request $request, Interview $interview)
     {
         $this->authorizeInterview($request, $interview);
-
-        if (! $interview->isActive()) {
-            return response()->json([
-                'message' => 'Bu müsahibə artıq tamamlanıb.',
-                'code' => 'interview_not_active',
-            ], 422);
-        }
 
         if ($this->usageTracker->hasExceededDailyLimit($request->user())) {
             return response()->json([
@@ -274,72 +275,81 @@ class InterviewController extends Controller
             ], 429);
         }
 
-        $nextQuestion = $this->generateNextQuestion($interview, 'resume');
-
-        return response()->json([
-            'question' => $nextQuestion,
-        ]);
-    }
-
-    private function generateNextQuestion(Interview $interview, string $operation = 'answer'): Question
-    {
         ignore_user_abort(true);
 
-        return Cache::lock("interview:{$interview->id}:generating", 120)->block(120, function () use ($interview, $operation): Question {
-            $latest = $interview->questions()->with('answer')->orderByDesc('order')->first();
+        return Cache::lock("interview:{$interview->id}:mutate", 120)->block(120, function () use ($interview) {
+            $interview->refresh();
 
-            // Əgər cavablanmamış sual artıq yaranıbsa (məs. paralel sorğu bitibsə), təkrar AI çağırışı etmə
-            if ($latest && $latest->answer === null) {
-                return $latest;
+            if (! $interview->isActive()) {
+                return response()->json([
+                    'message' => 'Bu müsahibə artıq tamamlanıb.',
+                    'code' => 'interview_not_active',
+                ], 422);
             }
 
-            $nextOrder = ($latest?->order ?? 0) + 1;
-            $cvText = $interview->use_cv ? $interview->user->cv_text : null;
-            $systemPrompt = $this->promptBuilder->build($interview->type, $interview->difficulty, $cvText, $interview->language ?? 'en');
-            $conversation = $this->conversationBuilder->build($interview);
+            $nextQuestion = $this->generateNextQuestionUnlocked($interview, 'resume');
 
-            $fullResponse = '';
-            $buffer = '';
-            $lastFlush = 0.0;
-
-            $this->aiProvider->streamResponse($systemPrompt, $conversation, function ($chunk) use (&$fullResponse, &$buffer, &$lastFlush, $interview) {
-                $fullResponse .= $chunk;
-                $buffer .= $chunk;
-
-                $now = microtime(true);
-                if ($now - $lastFlush >= self::BROADCAST_INTERVAL) {
-                    broadcast(new AiResponseChunk($interview->id, $buffer));
-                    $buffer = '';
-                    $lastFlush = $now;
-                }
-            });
-
-            if ($buffer !== '') {
-                broadcast(new AiResponseChunk($interview->id, $buffer));
-            }
-
-            broadcast(new AiResponseChunk($interview->id, '', done: true));
-
-            $usage = method_exists($this->aiProvider, 'getLastUsage')
-                ? $this->aiProvider->getLastUsage()
-                : null;
-            if ($interview->user) {
-                $this->usageTracker->record(
-                    $interview->user,
-                    $interview->id,
-                    $operation,
-                    $usage,
-                    $systemPrompt,
-                    $fullResponse,
-                );
-            }
-
-            return Question::create([
-                'interview_id' => $interview->id,
-                'content' => $fullResponse,
-                'order' => $nextOrder,
+            return response()->json([
+                'question' => $nextQuestion,
             ]);
         });
+    }
+
+    private function generateNextQuestionUnlocked(Interview $interview, string $operation = 'answer'): Question
+    {
+        $latest = $interview->questions()->with('answer')->orderByDesc('order')->first();
+
+        // Əgər cavablanmamış sual artıq yaranıbsa (məs. paralel sorğu bitibsə), təkrar AI çağırışı etmə
+        if ($latest && $latest->answer === null) {
+            return $latest;
+        }
+
+        $nextOrder = ($latest?->order ?? 0) + 1;
+        $cvText = $interview->use_cv ? $interview->user->cv_text : null;
+        $systemPrompt = $this->promptBuilder->build($interview->type, $interview->difficulty, $cvText, $interview->language ?? 'en');
+        $conversation = $this->conversationBuilder->build($interview);
+
+        $fullResponse = '';
+        $buffer = '';
+        $lastFlush = 0.0;
+
+        $this->aiProvider->streamResponse($systemPrompt, $conversation, function ($chunk) use (&$fullResponse, &$buffer, &$lastFlush, $interview) {
+            $fullResponse .= $chunk;
+            $buffer .= $chunk;
+
+            $now = microtime(true);
+            if ($now - $lastFlush >= self::BROADCAST_INTERVAL) {
+                broadcast(new AiResponseChunk($interview->id, $buffer));
+                $buffer = '';
+                $lastFlush = $now;
+            }
+        });
+
+        if ($buffer !== '') {
+            broadcast(new AiResponseChunk($interview->id, $buffer));
+        }
+
+        broadcast(new AiResponseChunk($interview->id, '', done: true));
+
+        $usage = method_exists($this->aiProvider, 'getLastUsage')
+            ? $this->aiProvider->getLastUsage()
+            : null;
+        if ($interview->user) {
+            $this->usageTracker->record(
+                $interview->user,
+                $interview->id,
+                $operation,
+                $usage,
+                $systemPrompt,
+                $fullResponse,
+            );
+        }
+
+        return Question::create([
+            'interview_id' => $interview->id,
+            'content' => $fullResponse,
+            'order' => $nextOrder,
+        ]);
     }
 
     #[OA\Post(
@@ -358,7 +368,7 @@ class InterviewController extends Controller
     {
         $this->authorizeInterview($request, $interview);
 
-        return Cache::lock("interview:{$interview->id}:completing", 120)->block(120, function () use ($interview) {
+        return Cache::lock("interview:{$interview->id}:mutate", 120)->block(120, function () use ($interview) {
             $interview->refresh();
 
             // Artıq tamamlanıbsa və hesabat varsa, AI çağırışını təkrarlamadan mövcud hesabatı qaytar
