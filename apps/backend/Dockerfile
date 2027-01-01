@@ -94,6 +94,7 @@ RUN { \
     } > /usr/local/etc/php-fpm.d/zz-health.conf
 
 COPY --from=prod_builder --chown=www-data:www-data /var/www/html /var/www/html
+COPY --from=prod_builder --chown=www-data:www-data /var/www/html/public /opt/backend-public-seed
 COPY --chown=www-data:www-data docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh \
