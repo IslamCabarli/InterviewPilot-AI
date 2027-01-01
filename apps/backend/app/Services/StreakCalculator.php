@@ -10,6 +10,7 @@ class StreakCalculator
     {
         $dates = Interview::where('user_id', $userId)
             ->where('status', 'completed')
+            ->whereNotNull('completed_at')
             ->selectRaw('DISTINCT DATE(completed_at) as day')
             ->orderByDesc('day')
             ->pluck('day')
