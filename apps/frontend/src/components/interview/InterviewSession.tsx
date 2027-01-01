@@ -193,6 +193,8 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
 
   useEffect(() => {
     const echo = createEcho()
+    if (!echo) return
+
     echo
       .private(`interview.${seed.interviewId}`)
       .listen('.AiResponseChunk', (data: { chunk: string; done: boolean }) => {
@@ -216,7 +218,7 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
       })
 
     return () => {
-      echo.leaveChannel(`interview.${seed.interviewId}`)
+      echo.leave(`interview.${seed.interviewId}`)
       echo.disconnect()
     }
   }, [seed.interviewId, enqueueSpeech])
