@@ -22,47 +22,47 @@ function injectSeoIntoHtml(templateHtml, appHtml, seo, pathname) {
   const pageUrl = seo.canonicalUrl ?? `${siteUrl}${pathname === '/' ? '/' : pathname}`
   let html = templateHtml
 
-  html = html.replace(/<html\s+lang="[^"]*"/i, `<html lang="${escapeHtml(seo.lang)}"`)
-  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(seo.title)}</title>`)
+  html = html.replace(/<html\s+lang="[^"]*"/i, () => `<html lang="${escapeHtml(seo.lang)}"`)
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(seo.title)}</title>`)
 
   html = html.replace(
     /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="description" content="${escapeHtml(seo.description)}" />`,
+    () => `<meta name="description" content="${escapeHtml(seo.description)}" />`,
   )
   html = html.replace(
     /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="robots" content="${escapeHtml(seo.robots)}" />`,
+    () => `<meta name="robots" content="${escapeHtml(seo.robots)}" />`,
   )
   html = html.replace(
     /<meta\s+property="og:locale"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:locale" content="${escapeHtml(seo.ogLocale)}" />`,
+    () => `<meta property="og:locale" content="${escapeHtml(seo.ogLocale)}" />`,
   )
   html = html.replace(
     /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:url" content="${escapeHtml(pageUrl)}" />`,
+    () => `<meta property="og:url" content="${escapeHtml(pageUrl)}" />`,
   )
   html = html.replace(
     /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:title" content="${escapeHtml(seo.title)}" />`,
+    () => `<meta property="og:title" content="${escapeHtml(seo.title)}" />`,
   )
   html = html.replace(
     /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
-    `<meta property="og:description" content="${escapeHtml(seo.description)}" />`,
+    () => `<meta property="og:description" content="${escapeHtml(seo.description)}" />`,
   )
   html = html.replace(
     /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="twitter:title" content="${escapeHtml(seo.title)}" />`,
+    () => `<meta name="twitter:title" content="${escapeHtml(seo.title)}" />`,
   )
   html = html.replace(
     /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
-    `<meta name="twitter:description" content="${escapeHtml(seo.description)}" />`,
+    () => `<meta name="twitter:description" content="${escapeHtml(seo.description)}" />`,
   )
 
   // Replace canonical link
   if (seo.canonicalUrl) {
     html = html.replace(
       /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
-      `<link rel="canonical" href="${escapeHtml(seo.canonicalUrl)}" />`,
+      () => `<link rel="canonical" href="${escapeHtml(seo.canonicalUrl)}" />`,
     )
   } else {
     html = html.replace(/\s*<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i, '')
@@ -79,16 +79,21 @@ function injectSeoIntoHtml(templateHtml, appHtml, seo, pathname) {
       .join('\n')
     html = html.replace(
       /(<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>)/i,
-      `$1\n${altTags}`,
+      (match) => `${match}\n${altTags}`,
     )
   }
 
-  // Replace JSON-LD structured data when provided
+  // Replace or remove JSON-LD structured data so homepage schema does not leak onto other pages
   if (seo.jsonLd) {
     const jsonString = JSON.stringify(seo.jsonLd).replaceAll('</script', '<\\/script')
     html = html.replace(
       /<script\s+type="application\/ld\+json"\s+data-seo-schema="true">[\s\S]*?<\/script>/i,
-      `<script type="application/ld+json" data-seo-schema="true">${jsonString}</script>`,
+      () => `<script type="application/ld+json" data-seo-schema="true">${jsonString}</script>`,
+    )
+  } else {
+    html = html.replace(
+      /\s*<script\s+type="application\/ld\+json"\s+data-seo-schema="true">[\s\S]*?<\/script>/i,
+      '',
     )
   }
 
@@ -96,7 +101,7 @@ function injectSeoIntoHtml(templateHtml, appHtml, seo, pathname) {
   html = html.replace(/\s*<noscript>[\s\S]*?<\/noscript>/i, '')
 
   // Inject prerendered React DOM inside #root
-  html = html.replace('<div id="root"></div>', `<div id="root">${appHtml}</div>`)
+  html = html.replace('<div id="root"></div>', () => `<div id="root">${appHtml}</div>`)
 
   return html
 }
