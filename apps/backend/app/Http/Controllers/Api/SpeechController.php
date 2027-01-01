@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\Ai\AiUsageTracker;
 use App\Services\Billing\PlanGate;
 use App\Services\Speech\SpeechToTextInterface;
 use App\Services\Speech\SpeechTranscriptionException;
 use App\Services\Speech\TextToSpeechInterface;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use OpenApi\Attributes as OA;
+use RuntimeException;
 
 class SpeechController extends Controller
 {
@@ -16,6 +19,7 @@ class SpeechController extends Controller
         private readonly SpeechToTextInterface $stt,
         private readonly TextToSpeechInterface $tts,
         private readonly PlanGate $planGate,
+        private readonly AiUsageTracker $usageTracker,
     ) {}
 
     #[OA\Post(
@@ -37,6 +41,13 @@ class SpeechController extends Controller
             ], 403);
         }
 
+        if ($this->usageTracker->hasExceededDailyLimit($request->user())) {
+            return response()->json([
+                'message' => 'Gündəlik AI istifadə limitinə çatdınız. Sabah yenidən davam edə bilərsiniz.',
+                'code' => 'daily_token_limit_reached',
+            ], 429);
+        }
+
         $validated = $request->validate([
             'audio' => [
                 'required',
@@ -56,6 +67,13 @@ class SpeechController extends Controller
             return response()->json([
                 'message' => $e->getMessage(),
             ], $e->statusCode);
+        }
+
+        if (method_exists($this->stt, 'getLastUsage')) {
+            $usage = $this->stt->getLastUsage();
+            if (is_array($usage)) {
+                $this->usageTracker->record($request->user(), null, 'stt', $usage);
+            }
         }
 
         return response()->json(['text' => $text]);
@@ -93,11 +111,19 @@ class SpeechController extends Controller
             'voice' => ['sometimes', 'string', 'in:female,male'],
         ]);
 
-        $audio = $this->tts->synthesize(
-            $validated['text'],
-            (string) ($validated['language'] ?? 'en'),
-            (string) ($validated['voice'] ?? 'female'),
-        );
+        try {
+            $audio = $this->tts->synthesize(
+                $validated['text'],
+                (string) ($validated['language'] ?? 'en'),
+                (string) ($validated['voice'] ?? 'female'),
+            );
+        } catch (RuntimeException $e) {
+            Log::warning('TTS synthesis failed', ['error' => $e->getMessage()]);
+
+            return response()->json([
+                'message' => 'Səs sintezi xidməti müvəqqəti əlçatan deyil.',
+            ], 503);
+        }
 
         $contentType = str_starts_with($audio, 'RIFF') ? 'audio/wav' : 'audio/mpeg';
 

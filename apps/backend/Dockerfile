@@ -84,6 +84,7 @@ RUN { \
     echo 'opcache.max_accelerated_files=10000'; \
     echo 'opcache.validate_timestamps=0'; \
     echo 'expose_php=0'; \
+    echo 'memory_limit=256M'; \
     echo 'upload_max_filesize=25M'; \
     echo 'post_max_size=26M'; \
     } > /usr/local/etc/php/conf.d/99-production.ini \

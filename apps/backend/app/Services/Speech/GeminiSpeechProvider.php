@@ -5,6 +5,7 @@ namespace App\Services\Speech;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Redis;
 use Throwable;
 
 class GeminiSpeechProvider implements SpeechToTextInterface
@@ -17,6 +18,9 @@ class GeminiSpeechProvider implements SpeechToTextInterface
 
     private int $timeout;
 
+    /** @var array{prompt_tokens: int, completion_tokens: int, total_tokens: int, model: string, provider: string}|null */
+    private ?array $lastUsage = null;
+
     public function __construct(
         private readonly ?SpeechToTextInterface $fallback = null,
     ) {
@@ -26,8 +30,18 @@ class GeminiSpeechProvider implements SpeechToTextInterface
         $this->timeout = (int) config('services.gemini.timeout', 60);
     }
 
+    /**
+     * @return array{prompt_tokens: int, completion_tokens: int, total_tokens: int, model: string, provider: string}|null
+     */
+    public function getLastUsage(): ?array
+    {
+        return $this->lastUsage;
+    }
+
     public function transcribe(UploadedFile $audio, ?string $language = null): string
     {
+        $this->lastUsage = null;
+
         if ($this->apiKey === '') {
             if ($this->fallback !== null) {
                 return $this->fallback->transcribe($audio, $language);
@@ -47,7 +61,7 @@ class GeminiSpeechProvider implements SpeechToTextInterface
         $mimeType = $this->resolveMimeType($audio);
 
         try {
-            $response = Http::timeout($this->timeout)
+            $response = $this->withConcurrencySlot(fn () => Http::timeout($this->timeout)
                 ->withHeaders([
                     'x-goog-api-key' => $this->apiKey,
                     'Content-Type' => 'application/json',
@@ -73,9 +87,25 @@ class GeminiSpeechProvider implements SpeechToTextInterface
                         'temperature' => 0.0,
                         'maxOutputTokens' => 1024,
                     ],
-                ]);
+                ]));
 
             if ($response->successful()) {
+                $usageMeta = $response->json('usageMetadata');
+                if (is_array($usageMeta)) {
+                    $promptTokens = (int) ($usageMeta['promptTokenCount'] ?? 0);
+                    $completionTokens = (int) ($usageMeta['candidatesTokenCount'] ?? 0);
+                    $totalTokens = (int) ($usageMeta['totalTokenCount'] ?? ($promptTokens + $completionTokens));
+                    if ($totalTokens > 0) {
+                        $this->lastUsage = [
+                            'prompt_tokens' => $promptTokens,
+                            'completion_tokens' => $completionTokens,
+                            'total_tokens' => $totalTokens,
+                            'model' => $this->model,
+                            'provider' => 'gemini_stt',
+                        ];
+                    }
+                }
+
                 $parts = $response->json('candidates.0.content.parts', []);
                 $text = '';
                 if (is_array($parts)) {
@@ -112,6 +142,28 @@ class GeminiSpeechProvider implements SpeechToTextInterface
             'Səs mətnə çevrilə bilmədi. Zəhmət olmasa yenidən cəhd edin.',
             503,
         );
+    }
+
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    private function withConcurrencySlot(callable $callback): mixed
+    {
+        $maxConcurrent = (int) config('services.ai_guard.max_concurrent', 5);
+        $queueWait = (int) config('services.ai_guard.queue_wait_seconds', 25);
+
+        if ($maxConcurrent <= 0 || config('cache.default') !== 'redis') {
+            return $callback();
+        }
+
+        return Redis::funnel('ai:gemini:concurrency')
+            ->limit($maxConcurrent)
+            ->releaseAfter($this->timeout + 15)
+            ->block($queueWait)
+            ->then($callback);
     }
 
     private function resolveMimeType(UploadedFile $audio): string

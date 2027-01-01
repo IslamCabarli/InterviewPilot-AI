@@ -2,6 +2,7 @@
 
 namespace App\Services\Speech;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -28,11 +29,15 @@ class PiperProvider implements TextToSpeechInterface
             $request = $request->withHeaders(['X-Internal-Secret' => $this->secret]);
         }
 
-        $response = $request->post("{$this->baseUrl}/synthesize", [
-            'text' => $text,
-            'language' => $language,
-            'voice' => $voice,
-        ]);
+        try {
+            $response = $request->post("{$this->baseUrl}/synthesize", [
+                'text' => $text,
+                'language' => $language,
+                'voice' => $voice,
+            ]);
+        } catch (ConnectionException $e) {
+            throw new RuntimeException('TTS service connection failed.', 503, $e);
+        }
 
         if ($response->failed()) {
             throw new RuntimeException('TTS API error: '.$response->body());

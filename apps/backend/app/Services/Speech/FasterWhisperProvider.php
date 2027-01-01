@@ -2,6 +2,7 @@
 
 namespace App\Services\Speech;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 
@@ -33,9 +34,16 @@ class FasterWhisperProvider implements SpeechToTextInterface
             $payload['language'] = $language;
         }
 
-        $response = $request
-            ->attach('file', file_get_contents($audio->getRealPath()), $audio->getClientOriginalName())
-            ->post("{$this->baseUrl}/transcribe", $payload);
+        try {
+            $response = $request
+                ->attach('file', file_get_contents($audio->getRealPath()), $audio->getClientOriginalName())
+                ->post("{$this->baseUrl}/transcribe", $payload);
+        } catch (ConnectionException) {
+            throw new SpeechTranscriptionException(
+                'Səs tanıma xidməti müvəqqəti əlçatan deyil. Yenidən cəhd edin.',
+                503,
+            );
+        }
 
         if ($response->failed()) {
             $status = $response->status();
