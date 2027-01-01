@@ -29,19 +29,20 @@ class GamificationController extends Controller
     {
         $userId = $request->user()->id;
 
-        $completed = Interview::where('user_id', $userId)
+        $aggregate = Interview::where('user_id', $userId)
             ->where('status', 'completed')
             ->whereNotNull('overall_score')
-            ->get();
+            ->selectRaw('COUNT(*) as completed_count, COALESCE(SUM(overall_score), 0) as total_xp, COALESCE(MAX(overall_score), 0) as best_score')
+            ->first();
 
-        $totalXp = (int) $completed->sum('overall_score');
+        $totalXp = (int) ($aggregate?->total_xp ?? 0);
         $level = intdiv($totalXp, self::XP_PER_LEVEL) + 1;
         $xpIntoLevel = $totalXp % self::XP_PER_LEVEL;
         $xpForNextLevel = self::XP_PER_LEVEL;
 
         $streak = $this->streakCalculator->calculate($userId);
-        $bestScore = (int) ($completed->max('overall_score') ?? 0);
-        $completedCount = $completed->count();
+        $bestScore = (int) ($aggregate?->best_score ?? 0);
+        $completedCount = (int) ($aggregate?->completed_count ?? 0);
 
         $badges = [
             [
