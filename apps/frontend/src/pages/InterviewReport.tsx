@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
@@ -66,6 +66,15 @@ function ShareReportCard({
   const [token, setToken] = useState<string | null>(initialToken ?? null)
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
+  const copyTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+    }
+  }, [])
 
   const shareUrl = token ? `${getSiteUrl()}/share/${token}` : null
   const linkedInUrl = shareUrl
@@ -113,7 +122,13 @@ function ShareReportCard({
       await navigator.clipboard.writeText(shareUrl)
       setCopied(true)
       toast.success(t.report.shareToastCopied)
-      setTimeout(() => setCopied(false), 2000)
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current)
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopied(false)
+        copyTimerRef.current = null
+      }, 2000)
     } catch {
       toast.error(t.report.shareToastCopyError)
     }
@@ -389,6 +404,7 @@ function ReportContent({ data }: { data: ReportData }) {
       </Card>
 
       <ShareReportCard
+        key={interview.id}
         interviewId={interview.id}
         initialToken={report.share_token}
         score={score}
@@ -465,11 +481,13 @@ function ReportContent({ data }: { data: ReportData }) {
 export default function InterviewReport() {
   const { id } = useParams()
   const { t } = useAppTranslations()
+  const numericId = Number(id)
+  const isValidId = Number.isInteger(numericId) && numericId > 0
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['interview-report', id],
-    queryFn: () => getInterviewReport(Number(id)),
-    enabled: !!id,
+    queryFn: () => getInterviewReport(numericId),
+    enabled: isValidId,
   })
 
   return (
