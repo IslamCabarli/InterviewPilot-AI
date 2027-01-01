@@ -27,7 +27,19 @@ export const ensureCsrfCookie = async (): Promise<void> => {
 
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    const config = error.config as (typeof error.config & { _csrfRetried?: boolean }) | undefined
+
+    if (error.response?.status === 419 && config && !config._csrfRetried) {
+      config._csrfRetried = true
+      try {
+        await ensureCsrfCookie()
+        return await api.request(config)
+      } catch {
+        // CSRF yenilənməsi də uğursuz olarsa orijinal xətanı qaytar
+      }
+    }
+
     // Bizim backend-də login/register yanlış credential-lar üçün 422 qaytarır
     // (bax: AuthController — ValidationException), 401 yalnız etibarsız/vaxtı
     // keçmiş sessiya deməkdir. Ona görə 401-i qeydsiz-şərtsiz qlobal logout kimi
