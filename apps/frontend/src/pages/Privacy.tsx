@@ -16,7 +16,7 @@ export default function Privacy() {
             Məxfilik Siyasəti (Privacy Policy)
           </h1>
           <p className="mt-2 font-mono text-xs text-text-secondary">
-            Son yenilənmə tarixi: 30 Dekabr 2026
+            Son yenilənmə tarixi: 1 Yanvar 2027
           </p>
 
           <div className="mt-8 space-y-6 text-sm leading-relaxed text-text-secondary">
@@ -70,6 +70,16 @@ export default function Privacy() {
               </h2>
               <p>
                 Tənzimləmələr (`/settings`) səhifəsindən hesabınızı və onunla əlaqəli bütün müsahibə, CV və hesabat məlumatlarını birdəfəlik silə bilərsiniz.
+              </p>
+            </section>
+
+            <section className="space-y-2">
+              <h2 className="font-display text-lg font-semibold text-text-primary">
+                6. Üçüncü tərəf xidmətləri
+              </h2>
+              <p>
+                Müsahibə suallarının hazırlanması, cavabların qiymətləndirilməsi və CV əsasında fərdiləşdirmə məqsədilə müsahibə məlumatlarınız və CV mətniniz{' '}
+                <strong className="text-text-primary">Google Gemini API</strong> xidmətinə göndərilir. Bu məlumatlar yalnız müsahibə sessiyasının aparılması və qiymətləndirmə hesabatının yaradılması üçün emal olunur.
               </p>
             </section>
           </div>
