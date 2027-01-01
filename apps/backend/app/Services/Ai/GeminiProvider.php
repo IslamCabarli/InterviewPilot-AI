@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 use RuntimeException;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 
 class GeminiProvider implements AiProviderInterface
 {
@@ -102,30 +103,38 @@ class GeminiProvider implements AiProviderInterface
                 while (($newlinePos = strpos($buffer, "\n")) !== false) {
                     $line = trim(substr($buffer, 0, $newlinePos));
                     $buffer = substr($buffer, $newlinePos + 1);
-
-                    if ($line === '' || ! str_starts_with($line, 'data:')) {
-                        continue;
-                    }
-
-                    $jsonStr = trim(substr($line, 5));
-                    if ($jsonStr === '' || $jsonStr === '[DONE]') {
-                        continue;
-                    }
-
-                    $decoded = json_decode($jsonStr, true);
-                    if (! is_array($decoded)) {
-                        continue;
-                    }
-
-                    $this->captureUsage($decoded);
-
-                    $chunk = $this->extractText($decoded);
-                    if ($chunk !== '') {
-                        $onChunk($chunk);
-                    }
+                    $this->processSseLine($line, $onChunk);
                 }
             }
+
+            if (trim($buffer) !== '') {
+                $this->processSseLine(trim($buffer), $onChunk);
+            }
         });
+    }
+
+    private function processSseLine(string $line, callable $onChunk): void
+    {
+        if ($line === '' || ! str_starts_with($line, 'data:')) {
+            return;
+        }
+
+        $jsonStr = trim(substr($line, 5));
+        if ($jsonStr === '' || $jsonStr === '[DONE]') {
+            return;
+        }
+
+        $decoded = json_decode($jsonStr, true);
+        if (! is_array($decoded)) {
+            return;
+        }
+
+        $this->captureUsage($decoded);
+
+        $chunk = $this->extractText($decoded);
+        if ($chunk !== '') {
+            $onChunk($chunk);
+        }
     }
 
     /**
@@ -159,7 +168,7 @@ class GeminiProvider implements AiProviderInterface
                             'wait_seconds' => $this->queueWaitSeconds,
                         ]);
 
-                        throw new RuntimeException('AI servisi hazırda çox yüklüdür. Bir neçə saniyə sonra yenidən cəhd edin.', 503);
+                        throw new ServiceUnavailableHttpException(5, 'AI servisi hazırda çox yüklüdür. Bir neçə saniyə sonra yenidən cəhd edin.');
                     },
                 );
 
@@ -170,7 +179,7 @@ class GeminiProvider implements AiProviderInterface
                 'wait_seconds' => $this->queueWaitSeconds,
             ]);
 
-            throw new RuntimeException('AI servisi hazırda çox yüklüdür. Bir neçə saniyə sonra yenidən cəhd edin.', 503, $e);
+            throw new ServiceUnavailableHttpException(5, 'AI servisi hazırda çox yüklüdür. Bir neçə saniyə sonra yenidən cəhd edin.', $e);
         }
     }
 

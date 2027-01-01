@@ -329,7 +329,10 @@ class InterviewController extends Controller
             broadcast(new AiResponseChunk($interview->id, $buffer));
         }
 
-        broadcast(new AiResponseChunk($interview->id, '', done: true));
+        $trimmedResponse = trim($fullResponse);
+        if ($trimmedResponse === '') {
+            abort(503, 'AI cavab yarada bilmədi. Zəhmət olmasa yenidən cəhd edin.');
+        }
 
         $usage = method_exists($this->aiProvider, 'getLastUsage')
             ? $this->aiProvider->getLastUsage()
@@ -341,15 +344,19 @@ class InterviewController extends Controller
                 $operation,
                 $usage,
                 $systemPrompt,
-                $fullResponse,
+                $trimmedResponse,
             );
         }
 
-        return Question::create([
+        $question = Question::create([
             'interview_id' => $interview->id,
-            'content' => $fullResponse,
+            'content' => $trimmedResponse,
             'order' => $nextOrder,
         ]);
+
+        broadcast(new AiResponseChunk($interview->id, '', done: true));
+
+        return $question;
     }
 
     #[OA\Post(
