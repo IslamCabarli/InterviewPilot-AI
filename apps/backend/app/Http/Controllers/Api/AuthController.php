@@ -55,6 +55,12 @@ class AuthController extends Controller
     )]
     public function register(Request $request)
     {
+        if ($request->has('email') && is_string($request->input('email'))) {
+            $request->merge([
+                'email' => strtolower(trim($request->input('email'))),
+            ]);
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:128'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
@@ -63,7 +69,7 @@ class AuthController extends Controller
 
         $user = User::create([
             'name' => $validated['name'],
-            'email' => strtolower($validated['email']),
+            'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
         ]);
 
