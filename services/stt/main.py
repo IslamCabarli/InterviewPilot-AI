@@ -5,7 +5,7 @@ import tempfile
 from contextlib import asynccontextmanager
 
 import av
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from faster_whisper import WhisperModel
 
 APP_ENV = os.getenv("APP_ENV", "development").lower()
@@ -18,6 +18,21 @@ MAX_AUDIO_DURATION_SECONDS = float(os.getenv("MAX_AUDIO_DURATION_SECONDS", "180"
 MAX_CONCURRENT_REQUESTS = int(os.getenv("MAX_CONCURRENT_REQUESTS", "2"))
 TRANSCRIBE_TIMEOUT_SECONDS = float(os.getenv("TRANSCRIBE_TIMEOUT_SECONDS", "60"))
 CHUNK_SIZE = 64 * 1024
+ALLOWED_LANGUAGES = {"az", "en", "ru"}
+INITIAL_PROMPTS: dict[str, str] = {
+    "az": (
+        "Texniki proqramlaşdırma müsahibəsi: backend, frontend, REST API, HTTP, GET, POST, PUT, PATCH, "
+        "DELETE, cache, rollback, database, SQL, PostgreSQL, Redis, Docker, microservice, request, response, JWT."
+    ),
+    "ru": (
+        "Техническое собеседование: backend, frontend, REST API, HTTP, GET, POST, PUT, PATCH, DELETE, "
+        "cache, rollback, database, SQL, PostgreSQL, Redis, Docker, microservice, request, response, JWT."
+    ),
+    "en": (
+        "Technical software engineering interview: backend, frontend, REST API, HTTP, GET, POST, PUT, PATCH, "
+        "DELETE, cache, rollback, database, SQL, PostgreSQL, Redis, Docker, microservice, request, response, JWT."
+    ),
+}
 
 if APP_ENV == "production" and not SERVICE_SECRET:
     raise RuntimeError("SPEECH_SERVICE_SECRET must be set in production.")
@@ -57,15 +72,27 @@ def _probe_audio_duration(path: str) -> float | None:
     return None
 
 
-def _run_transcription(path: str) -> tuple[str, str]:
+def _run_transcription(path: str, language: str | None = None) -> tuple[str, str]:
     assert model is not None
-    segments, info = model.transcribe(path, beam_size=5)
+    lang = language if language in ALLOWED_LANGUAGES else None
+    kwargs: dict = {
+        "beam_size": 5,
+        "vad_filter": True,
+        "condition_on_previous_text": False,
+    }
+    if lang:
+        kwargs["language"] = lang
+        kwargs["initial_prompt"] = INITIAL_PROMPTS[lang]
+    segments, info = model.transcribe(path, **kwargs)
     text = " ".join(segment.text.strip() for segment in segments if segment.text.strip())
     return text, info.language
 
 
 @app.post("/transcribe", dependencies=[Depends(verify_internal_secret)])
-async def transcribe(file: UploadFile = File(...)):
+async def transcribe(
+    file: UploadFile = File(...),
+    language: str | None = Form(default=None),
+):
     if model is None:
         raise HTTPException(status_code=503, detail="STT model is not ready.")
 
@@ -98,8 +125,8 @@ async def transcribe(file: UploadFile = File(...)):
 
         async with semaphore:
             try:
-                text, language = await asyncio.wait_for(
-                    asyncio.to_thread(_run_transcription, tmp_path),
+                text, detected_language = await asyncio.wait_for(
+                    asyncio.to_thread(_run_transcription, tmp_path, language),
                     timeout=TRANSCRIBE_TIMEOUT_SECONDS,
                 )
             except asyncio.TimeoutError as exc:
@@ -112,7 +139,7 @@ async def transcribe(file: UploadFile = File(...)):
 
         return {
             "text": text,
-            "language": language,
+            "language": detected_language,
         }
     finally:
         await file.close()

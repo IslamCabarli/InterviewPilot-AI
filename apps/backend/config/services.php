@@ -48,6 +48,7 @@ return [
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY', ''),
         'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        'stt_model' => env('GEMINI_STT_MODEL', ''),
         'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
         'timeout' => (int) env('GEMINI_TIMEOUT', 60),
         'max_tokens' => (int) env('GEMINI_MAX_TOKENS', 1024),
@@ -84,7 +85,7 @@ return [
     ],
 
     'ai_provider' => env('AI_PROVIDER', 'ollama'),
-    'stt_provider' => env('STT_PROVIDER', 'whisper'),
+    'stt_provider' => env('STT_PROVIDER', 'auto'),
     'tts_provider' => env('TTS_PROVIDER', 'piper'),
 
     'polar' => [

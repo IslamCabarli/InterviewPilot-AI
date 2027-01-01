@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\Billing\PlanGate;
 use App\Services\Speech\SpeechToTextInterface;
+use App\Services\Speech\SpeechTranscriptionException;
 use App\Services\Speech\TextToSpeechInterface;
 use Illuminate\Http\Request;
 use OpenApi\Attributes as OA;
@@ -36,16 +37,26 @@ class SpeechController extends Controller
             ], 403);
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'audio' => [
                 'required',
                 'file',
                 'mimetypes:audio/webm,video/webm,video/x-matroska,audio/x-matroska,audio/ogg,application/ogg,audio/opus,audio/wav,audio/x-wav,audio/mpeg,audio/mp4,video/mp4,audio/x-m4a,audio/aac,application/octet-stream',
                 'max:20480', // max 20MB
             ],
+            'language' => ['sometimes', 'nullable', 'string', 'in:az,en,ru'],
         ]);
 
-        $text = $this->stt->transcribe($request->file('audio'));
+        try {
+            $text = $this->stt->transcribe(
+                $request->file('audio'),
+                $validated['language'] ?? null,
+            );
+        } catch (SpeechTranscriptionException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], $e->statusCode);
+        }
 
         return response()->json(['text' => $text]);
     }

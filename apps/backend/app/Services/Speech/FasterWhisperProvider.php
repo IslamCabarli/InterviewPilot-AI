@@ -4,7 +4,6 @@ namespace App\Services\Speech;
 
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
-use RuntimeException;
 
 class FasterWhisperProvider implements SpeechToTextInterface
 {
@@ -21,7 +20,7 @@ class FasterWhisperProvider implements SpeechToTextInterface
         $this->secret = (string) config('services.speech.secret', '');
     }
 
-    public function transcribe(UploadedFile $audio): string
+    public function transcribe(UploadedFile $audio, ?string $language = null): string
     {
         $request = Http::timeout($this->timeout);
 
@@ -29,14 +28,33 @@ class FasterWhisperProvider implements SpeechToTextInterface
             $request = $request->withHeaders(['X-Internal-Secret' => $this->secret]);
         }
 
-        $response = $request
-            ->attach('file', file_get_contents($audio->getRealPath()), $audio->getClientOriginalName())
-            ->post("{$this->baseUrl}/transcribe");
-
-        if ($response->failed()) {
-            throw new RuntimeException('Whisper API error: '.$response->body());
+        $payload = [];
+        if ($language !== null && in_array($language, ['az', 'en', 'ru'], true)) {
+            $payload['language'] = $language;
         }
 
-        return $response->json('text') ?? '';
+        $response = $request
+            ->attach('file', file_get_contents($audio->getRealPath()), $audio->getClientOriginalName())
+            ->post("{$this->baseUrl}/transcribe", $payload);
+
+        if ($response->failed()) {
+            $status = $response->status();
+            $detail = $response->json('detail');
+
+            if (in_array($status, [413, 422, 504], true)) {
+                $message = is_string($detail) && $detail !== ''
+                    ? $detail
+                    : 'Səs faylı emal oluna bilmədi. Zəhmət olmasa bir az daha uzun danışın və yenidən cəhd edin.';
+
+                throw new SpeechTranscriptionException($message, $status);
+            }
+
+            throw new SpeechTranscriptionException(
+                'Səs tanıma xidməti müvəqqəti əlçatan deyil. Yenidən cəhd edin.',
+                503,
+            );
+        }
+
+        return (string) ($response->json('text') ?? '');
     }
 }

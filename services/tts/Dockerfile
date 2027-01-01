@@ -18,7 +18,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY --chown=appuser:appuser main.py download_piper.sh ./
+COPY --chown=appuser:appuser main.py pronunciation.py download_piper.sh ./
 RUN chmod +x download_piper.sh \
     && PIPER_VERSION="${PIPER_VERSION}" PIPER_ARCH="${PIPER_ARCH}" ./download_piper.sh \
     && chown -R appuser:appuser /app/piper

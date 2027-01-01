@@ -11,6 +11,8 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
+from pronunciation import normalize_for_tts
+
 logger = logging.getLogger("interviewpilot.tts")
 
 APP_ENV = os.getenv("APP_ENV", "development").lower()
@@ -113,7 +115,7 @@ def _run_piper(text: str, output_path: str) -> bytes:
 
 @app.post("/synthesize", dependencies=[Depends(verify_internal_secret)])
 async def synthesize(req: SynthesizeRequest):
-    cleaned = _clean_for_speech(req.text)
+    cleaned = normalize_for_tts(_clean_for_speech(req.text), req.language)
 
     async with semaphore:
         # 1. Primary: Microsoft Edge Neural TTS (natural AZ / RU / EN male & female voices)

@@ -8,6 +8,7 @@ use App\Services\Ai\OllamaProvider;
 use App\Services\Billing\BillingProvider;
 use App\Services\Billing\PolarBillingProvider;
 use App\Services\Speech\FasterWhisperProvider;
+use App\Services\Speech\GeminiSpeechProvider;
 use App\Services\Speech\PiperProvider;
 use App\Services\Speech\SpeechToTextInterface;
 use App\Services\Speech\TextToSpeechInterface;
@@ -35,10 +36,18 @@ class AppServiceProvider extends ServiceProvider
 
         // Speech-to-Text Provider
         $this->app->bind(SpeechToTextInterface::class, function () {
-            return match (config('services.stt_provider', 'whisper')) {
-                'whisper' => new FasterWhisperProvider,
-                default => new FasterWhisperProvider,
-            };
+            $provider = (string) config('services.stt_provider', 'auto');
+            $whisper = new FasterWhisperProvider;
+
+            if ($provider === 'gemini') {
+                return new GeminiSpeechProvider($whisper);
+            }
+
+            if ($provider === 'auto' && (string) config('services.gemini.api_key', '') !== '') {
+                return new GeminiSpeechProvider($whisper);
+            }
+
+            return $whisper;
         });
 
         // Text-to-Speech Provider

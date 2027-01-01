@@ -4,6 +4,19 @@ function stopTracks(stream: MediaStream | null | undefined) {
   stream?.getTracks().forEach((track) => track.stop())
 }
 
+function pickSupportedAudioMimeType(): string | undefined {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+    return undefined
+  }
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4',
+    'audio/ogg;codecs=opus',
+  ]
+  return candidates.find((type) => MediaRecorder.isTypeSupported(type))
+}
+
 export interface StartRecordingOptions {
   onSilence?: () => void
   silenceMs?: number
@@ -25,7 +38,10 @@ export function useAudioRecorder() {
     async (options?: StartRecordingOptions) => {
       stopVad()
       const mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const recorder = new MediaRecorder(mediaStream)
+      const mimeType = pickSupportedAudioMimeType()
+      const recorder = mimeType
+        ? new MediaRecorder(mediaStream, { mimeType })
+        : new MediaRecorder(mediaStream)
       chunksRef.current = []
 
       recorder.ondataavailable = (event) => {
@@ -105,6 +121,13 @@ export function useAudioRecorder() {
         resolve(blob)
       }
 
+      if (recorder.state === 'recording') {
+        try {
+          recorder.requestData()
+        } catch {
+          /* ignore if unsupported */
+        }
+      }
       recorder.stop()
     })
   }, [stopVad])

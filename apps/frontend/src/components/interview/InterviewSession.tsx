@@ -314,8 +314,12 @@ export default function InterviewSession({ seed }: { seed: SessionSeed }) {
     try {
       const audio = await stopRecording()
       if (isCompletingRef.current) return
+      if (audio.size < 1000) {
+        toast.info(t.interview.toastSpeechUnrecognized)
+        return
+      }
       setIsTranscribing(true)
-      const text = (await transcribeAudio(audio)).trim()
+      const text = (await transcribeAudio(audio, seed.language ?? 'en')).trim()
       if (isCompletingRef.current) return
 
       if (text) {

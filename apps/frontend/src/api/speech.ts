@@ -1,8 +1,23 @@
 import { api } from '../lib/axios'
 
-export const transcribeAudio = async (audioBlob: Blob): Promise<string> => {
+function filenameForAudio(mimeType: string): string {
+  const base = mimeType.toLowerCase().split(';')[0].trim()
+  if (base.includes('mp4') || base.includes('m4a')) return 'recording.mp4'
+  if (base.includes('ogg') || base.includes('opus')) return 'recording.ogg'
+  if (base.includes('wav')) return 'recording.wav'
+  if (base.includes('mpeg')) return 'recording.mp3'
+  return 'recording.webm'
+}
+
+export const transcribeAudio = async (
+  audioBlob: Blob,
+  language?: 'az' | 'en' | 'ru',
+): Promise<string> => {
   const formData = new FormData()
-  formData.append('audio', audioBlob, 'recording.webm')
+  formData.append('audio', audioBlob, filenameForAudio(audioBlob.type))
+  if (language) {
+    formData.append('language', language)
+  }
 
   const res = await api.post<{ text: string }>('/speech/transcribe', formData, {
     headers: {
