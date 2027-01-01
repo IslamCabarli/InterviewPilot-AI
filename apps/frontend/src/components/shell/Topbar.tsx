@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react'
 import { Link } from 'react-router'
 import { useAppTranslations } from '../../i18n/useAppTranslations'
 import Logo from '../Logo'
-import { LanguageSwitcher, ThemeToggle } from '../ui'
+import { ThemeToggle } from '../ui'
 import { buttonStyles } from '../ui/buttonStyles'
 import UserMenu from './UserMenu'
 
@@ -32,7 +32,6 @@ export default function Topbar({ focusMode = false }: { focusMode?: boolean }) {
       )}
 
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
-        <LanguageSwitcher />
         <div className="hidden sm:block">
           <ThemeToggle />
         </div>

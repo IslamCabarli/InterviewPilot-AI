@@ -4,6 +4,7 @@ import { useLocaleStore } from '../../i18n/localeStore'
 import { renderWithProviders, screen } from '../../test/render'
 import Sidebar from '../shell/Sidebar'
 import Topbar from '../shell/Topbar'
+import LanguageSwitcher from './LanguageSwitcher'
 
 describe('LanguageSwitcher in authenticated shell', () => {
   beforeEach(() => {
@@ -11,14 +12,22 @@ describe('LanguageSwitcher in authenticated shell', () => {
     useLocaleStore.getState().setLocale('az')
   })
 
+  it('does not render language switcher in the authenticated Topbar', () => {
+    renderWithProviders(<Topbar />, { route: '/dashboard' })
+
+    expect(screen.queryByRole('button', { name: 'AZ' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'EN' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'RU' })).not.toBeInTheDocument()
+  })
+
   it('switches the signed-in UI between AZ, EN, and RU and persists to localStorage', async () => {
     const user = userEvent.setup()
     renderWithProviders(
       <div>
-        <Topbar />
+        <LanguageSwitcher />
         <Sidebar />
       </div>,
-      { route: '/dashboard' },
+      { route: '/settings' },
     )
 
     expect(screen.getByRole('link', { name: 'Yeni müsahibə' })).toBeInTheDocument()

@@ -23,7 +23,7 @@ vi.mock('../../billing/queries', () => ({
 vi.mock('../../lib/echo', () => ({
   createEcho: () => ({
     private: () => ({ listen: vi.fn() }),
-    leaveChannel: vi.fn(),
+    leave: vi.fn(),
     disconnect: vi.fn(),
   }),
 }))
