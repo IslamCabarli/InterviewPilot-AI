@@ -1,33 +1,63 @@
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { getInterviewTracks } from '../../data/interviewTracks'
 import { LANDING_CONTENT, type PublicLocale } from '../../data/landingContent'
-import { INTERVIEW_TRACKS } from '../../data/interviewTracks'
+import { useLocaleStore } from '../../i18n/localeStore'
 import { GITHUB_URL } from '../../lib/links'
 import Logo from '../Logo'
 
-export default function LandingFooter({ locale = 'az' }: { locale?: PublicLocale }) {
-  const copy = LANDING_CONTENT[locale].nav
+const FOOTER_LOCALES: { code: PublicLocale; label: string; to: string }[] = [
+  { code: 'az', label: 'Azərbaycanca', to: '/' },
+  { code: 'en', label: 'English', to: '/en' },
+  { code: 'ru', label: 'Русский', to: '/ru' },
+]
+
+export default function LandingFooter({ locale }: { locale?: PublicLocale }) {
+  const { pathname } = useLocation()
+  const storeLocale = useLocaleStore((s) => s.locale)
+  const setLocale = useLocaleStore((s) => s.setLocale)
+  const activeLocale = locale ?? storeLocale
+  const copy = LANDING_CONTENT[activeLocale].nav
+  const tracks = getInterviewTracks(activeLocale)
+  const homePath = activeLocale === 'az' ? '/' : `/${activeLocale}`
+  const isLandingRoute = pathname === '/' || pathname === '/en' || pathname === '/ru'
 
   return (
     <footer className="border-t border-border bg-surface/40">
       <div className="mx-auto max-w-6xl px-6 py-12">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-3">
-            <Logo />
+            <Logo to={homePath} />
             <p className="max-w-xs text-xs leading-relaxed text-text-secondary">
               {copy.footerTagline}
             </p>
             <div className="flex items-center gap-3 pt-1 text-xs text-text-secondary">
-              <Link to="/" lang="az" className="hover:text-text-primary">
-                Azərbaycanca
-              </Link>
-              <span>·</span>
-              <Link to="/en" lang="en" className="hover:text-text-primary">
-                English
-              </Link>
-              <span>·</span>
-              <Link to="/ru" lang="ru" className="hover:text-text-primary">
-                Русский
-              </Link>
+              {FOOTER_LOCALES.map((item, idx) => {
+                const active = item.code === activeLocale
+                return (
+                  <span key={item.code} className="inline-flex items-center gap-3">
+                    {idx > 0 && <span>·</span>}
+                    {isLandingRoute ? (
+                      <Link
+                        to={item.to}
+                        lang={item.code}
+                        onClick={() => setLocale(item.code)}
+                        className={active ? 'font-medium text-text-primary' : 'hover:text-text-primary'}
+                      >
+                        {item.label}
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        lang={item.code}
+                        onClick={() => setLocale(item.code)}
+                        className={active ? 'font-medium text-text-primary' : 'hover:text-text-primary'}
+                      >
+                        {item.label}
+                      </button>
+                    )}
+                  </span>
+                )
+              })}
             </div>
           </div>
 
@@ -36,7 +66,7 @@ export default function LandingFooter({ locale = 'az' }: { locale?: PublicLocale
               {copy.tracks}
             </p>
             <ul className="mt-3 space-y-2 text-xs text-text-secondary">
-              {INTERVIEW_TRACKS.map((track) => (
+              {tracks.map((track) => (
                 <li key={track.slug}>
                   <Link
                     to={`/interviews/${track.slug}`}

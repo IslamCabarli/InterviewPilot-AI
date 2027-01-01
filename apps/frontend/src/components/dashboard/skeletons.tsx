@@ -1,8 +1,10 @@
+import { usePublicTranslations } from '../../i18n/usePublicTranslations'
 import { Card, Skeleton } from '../ui'
 
 export function StatsSkeleton() {
+  const { t } = usePublicTranslations()
   return (
-    <div role="status" aria-label="Statistikalar yüklənir" className="grid grid-cols-2 gap-4 md:grid-cols-4">
+    <div role="status" aria-label={t.a11y.loadingStats} className="grid grid-cols-2 gap-4 md:grid-cols-4">
       {Array.from({ length: 4 }, (_, index) => (
         <Card key={index} className="p-5">
           <Skeleton className="h-3 w-24" />
@@ -14,8 +16,9 @@ export function StatsSkeleton() {
 }
 
 export function ChartsSkeleton() {
+  const { t } = usePublicTranslations()
   return (
-    <div role="status" aria-label="Qrafiklər yüklənir" className="grid gap-4 lg:grid-cols-2">
+    <div role="status" aria-label={t.a11y.loadingCharts} className="grid gap-4 lg:grid-cols-2">
       {Array.from({ length: 2 }, (_, index) => (
         <Card key={index}>
           <Skeleton className="h-3 w-32" />
@@ -27,8 +30,9 @@ export function ChartsSkeleton() {
 }
 
 export function BadgesSkeleton() {
+  const { t } = usePublicTranslations()
   return (
-    <Card role="status" aria-label="Nailiyyətlər yüklənir">
+    <Card role="status" aria-label={t.a11y.loadingBadges}>
       <Skeleton className="h-3 w-28" />
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {Array.from({ length: 6 }, (_, index) => (
@@ -40,8 +44,9 @@ export function BadgesSkeleton() {
 }
 
 export function RecentSkeleton() {
+  const { t } = usePublicTranslations()
   return (
-    <Card role="status" aria-label="Son müsahibələr yüklənir" className="p-0">
+    <Card role="status" aria-label={t.a11y.loadingRecentInterviews} className="p-0">
       <div className="px-6 pb-3 pt-6">
         <Skeleton className="h-3 w-32" />
       </div>

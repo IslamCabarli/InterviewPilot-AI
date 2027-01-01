@@ -1,30 +1,41 @@
+import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { isAxiosError } from 'axios'
 import { Link, useNavigate } from 'react-router'
+import { useRegister } from '../auth/queries'
 import AuthLayout from '../components/AuthLayout'
 import { Button, Input } from '../components/ui'
-import { useRegister } from '../auth/queries'
+import { usePublicTranslations } from '../i18n/usePublicTranslations'
 import { getAuthErrorMessage } from '../lib/errors'
-import { registerSchema, type RegisterInput } from '../lib/validation'
+import { createRegisterSchema, type RegisterInput } from '../lib/validation'
 
 export default function Register() {
   const navigate = useNavigate()
   const registerMutation = useRegister()
+  const { locale, t } = usePublicTranslations()
+  const copy = t.auth.register
+
+  const schema = useMemo(() => createRegisterSchema(locale), [locale])
+  const resolver = useMemo(() => zodResolver(schema), [schema])
 
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors },
-  } = useForm<RegisterInput>({ resolver: zodResolver(registerSchema) })
+  } = useForm<RegisterInput>({ resolver })
 
   const onSubmit = (data: RegisterInput) => {
     registerMutation.mutate(data, {
       onSuccess: () => navigate('/dashboard'),
       onError: (error) => {
-        if (isAxiosError(error) && error.response?.status === 422 && error.response.data?.errors?.email) {
-          setError('email', { message: 'Bu email ilə hesab artıq mövcuddur' })
+        if (
+          isAxiosError(error) &&
+          error.response?.status === 422 &&
+          error.response.data?.errors?.email
+        ) {
+          setError('email', { message: copy.emailTaken })
         }
       },
     })
@@ -32,42 +43,42 @@ export default function Register() {
 
   return (
     <AuthLayout
-      title="Hesab yarat"
-      subtitle="Bir dəqiqəyə qeydiyyatdan keç və ilk müsahibəni başlat."
+      title={copy.title}
+      subtitle={copy.subtitle}
       footer={
         <>
-          Artıq hesabın var?{' '}
+          {copy.hasAccount}{' '}
           <Link to="/login" className="font-medium text-accent hover:underline">
-            Daxil ol
+            {copy.loginLink}
           </Link>
         </>
       }
     >
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
         <Input
-          label="Ad Soyad"
+          label={copy.nameLabel}
           autoComplete="name"
           error={errors.name?.message}
           {...register('name')}
         />
         <Input
-          label="Email"
+          label={copy.emailLabel}
           type="email"
           autoComplete="email"
-          placeholder="ad@example.com"
+          placeholder={copy.emailPlaceholder}
           error={errors.email?.message}
           {...register('email')}
         />
         <Input
-          label="Şifrə"
+          label={copy.passwordLabel}
           type="password"
           autoComplete="new-password"
-          hint="Ən azı 8 simvol, böyük və kiçik hərf, rəqəm və xüsusi simvol"
+          hint={copy.passwordHint}
           error={errors.password?.message}
           {...register('password')}
         />
         <Input
-          label="Şifrəni təsdiqlə"
+          label={copy.confirmPasswordLabel}
           type="password"
           autoComplete="new-password"
           error={errors.password_confirmation?.message}
@@ -76,12 +87,12 @@ export default function Register() {
 
         {registerMutation.isError && !errors.email && (
           <p role="alert" className="text-sm text-danger">
-            {getAuthErrorMessage(registerMutation.error, 'Qeydiyyat uğursuz oldu. Yenidən cəhd et.')}
+            {getAuthErrorMessage(registerMutation.error, copy.failedFallback)}
           </p>
         )}
 
         <Button type="submit" loading={registerMutation.isPending} className="w-full">
-          Qeydiyyatdan keç
+          {copy.submit}
         </Button>
       </form>
     </AuthLayout>

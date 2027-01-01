@@ -6,12 +6,16 @@ import { MotionConfig } from 'framer-motion'
 import { StaticRouter } from 'react-router'
 import App from './App'
 import { useAuthStore } from './auth/authStore'
+import { useLocaleStore } from './i18n/localeStore'
 import { PUBLIC_SITEMAP_ROUTES, getPageSeo } from './lib/seo'
 
 export { PUBLIC_SITEMAP_ROUTES, getPageSeo }
 
 export function renderPrerenderRoute(url: string): string {
   useAuthStore.setState({ hasSession: false })
+  useLocaleStore.setState({
+    locale: url === '/en' ? 'en' : url === '/ru' ? 'ru' : 'az',
+  })
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {

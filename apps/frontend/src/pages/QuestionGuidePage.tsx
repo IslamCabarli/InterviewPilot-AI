@@ -6,22 +6,25 @@ import SkipLink from '../components/SkipLink'
 import { Badge, Card, Eyebrow } from '../components/ui'
 import { buttonStyles } from '../components/ui/buttonStyles'
 import { getInterviewTrackBySlug } from '../data/interviewTracks'
-import { getQuestionGuideBySlug, QUESTION_GUIDES } from '../data/questionGuides'
+import { getQuestionGuideBySlug, getQuestionGuides } from '../data/questionGuides'
+import { usePublicTranslations } from '../i18n/usePublicTranslations'
 import NotFound from './NotFound'
 
 export default function QuestionGuidePage() {
   const { slug } = useParams()
-  const guide = getQuestionGuideBySlug(slug)
+  const { locale, t } = usePublicTranslations()
+  const copy = t.questionGuidePage
+  const guide = getQuestionGuideBySlug(slug, locale)
 
   if (!guide) {
     return <NotFound />
   }
 
-  const track = getInterviewTrackBySlug(guide.trackSlug)
-  const otherGuides = QUESTION_GUIDES.filter((item) => item.slug !== guide.slug)
+  const track = getInterviewTrackBySlug(guide.trackSlug, locale)
+  const otherGuides = getQuestionGuides(locale).filter((item) => item.slug !== guide.slug)
 
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="min-h-screen bg-bg" lang={locale}>
       <SkipLink />
       <LandingHeader isSubpage />
 
@@ -32,7 +35,7 @@ export default function QuestionGuidePage() {
             className="inline-flex items-center gap-1.5 text-xs text-text-secondary hover:text-text-primary"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-            Bütün sual bankı
+            {copy.backToHub}
           </Link>
 
           <header className="mt-6">
@@ -57,7 +60,7 @@ export default function QuestionGuidePage() {
 
                 <div className="rounded-md border border-border bg-surface-muted/50 p-4">
                   <p className="text-xs font-semibold uppercase tracking-wide text-accent">
-                    Qısa ideal cavab
+                    {copy.shortAnswerHeading}
                   </p>
                   <p className="mt-1.5 text-sm leading-relaxed text-text-primary">
                     {item.shortAnswer}
@@ -66,7 +69,7 @@ export default function QuestionGuidePage() {
 
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
-                    Cavabda vurğulanmalı əsas məqamlar
+                    {copy.keyPointsHeading}
                   </p>
                   <ul className="mt-2.5 space-y-2">
                     {item.keyPoints.map((point) => (
@@ -81,7 +84,7 @@ export default function QuestionGuidePage() {
                 <div className="flex items-start gap-2.5 rounded-md border border-danger/25 bg-danger/5 p-3.5 text-xs leading-relaxed text-text-secondary">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-danger" aria-hidden />
                   <div>
-                    <strong className="font-semibold text-text-primary">Tez-tez edilən səhv: </strong>
+                    <strong className="font-semibold text-text-primary">{copy.pitfallLabel}</strong>
                     {item.pitfall}
                   </div>
                 </div>
@@ -91,17 +94,15 @@ export default function QuestionGuidePage() {
 
           <Card className="mt-12 flex flex-col items-start justify-between gap-6 border-accent p-8 sm:flex-row sm:items-center">
             <div>
-              <Eyebrow>İndi praktikada yoxla</Eyebrow>
+              <Eyebrow>{copy.practiceEyebrow}</Eyebrow>
               <h2 className="mt-2 font-display text-xl font-semibold tracking-tight">
-                {track ? `${track.shortLabel} AI Müsahibə Simulyatoru` : 'AI Müsahibə Simulyatoru'}
+                {copy.simulatorHeading(track?.shortLabel)}
               </h2>
-              <p className="mt-1.5 text-sm text-text-secondary">
-                Bu suallara öz sözlərinlə (səslə və ya yazılı) cavab ver, AI müsahibəçi səni 100 bal üzərindən qiymətləndirsin.
-              </p>
+              <p className="mt-1.5 text-sm text-text-secondary">{copy.simulatorDescription}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Link to="/register" className={buttonStyles({ size: 'lg' })}>
-                Pulsuz məşqə başla
+                {copy.startPracticeCta}
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
               {track && (
@@ -109,14 +110,14 @@ export default function QuestionGuidePage() {
                   to={`/interviews/${track.slug}`}
                   className={buttonStyles({ variant: 'secondary', size: 'lg' })}
                 >
-                  Simulyator haqqında
+                  {copy.aboutSimulatorCta}
                 </Link>
               )}
             </div>
           </Card>
 
           <section className="mt-14 border-t border-border pt-10">
-            <Eyebrow>Digər bələdçilər</Eyebrow>
+            <Eyebrow>{copy.otherGuidesEyebrow}</Eyebrow>
             <div className="mt-4 grid gap-4 sm:grid-cols-3">
               {otherGuides.map((other) => (
                 <Link

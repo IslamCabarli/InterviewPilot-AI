@@ -2,10 +2,10 @@ import { Link } from 'react-router'
 import logoMark from '../assets/logo.png'
 import { cn } from '../lib/cn'
 
-export default function Logo({ className }: { className?: string }) {
+export default function Logo({ className, to = '/' }: { className?: string; to?: string }) {
   return (
     <Link
-      to="/"
+      to={to}
       aria-label="InterviewPilot AI"
       title="InterviewPilot AI"
       className={cn(

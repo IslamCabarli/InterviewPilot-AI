@@ -4,13 +4,16 @@ import { useMutation } from '@tanstack/react-query'
 import { resetPasswordRequest } from '../api/auth'
 import AuthLayout from '../components/AuthLayout'
 import { Button, Input } from '../components/ui'
+import { usePublicTranslations } from '../i18n/usePublicTranslations'
 import { getApiErrorMessage } from '../lib/errors'
 import { toast } from '../lib/toast'
-import { resetPasswordSchema } from '../lib/validation'
+import { createResetPasswordSchema } from '../lib/validation'
 
 export default function ResetPassword() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
+  const { locale, t } = usePublicTranslations()
+  const copy = t.auth.resetPassword
   const token = params.get('token') ?? ''
   const [email, setEmail] = useState(params.get('email') ?? '')
   const [password, setPassword] = useState('')
@@ -24,14 +27,14 @@ export default function ResetPassword() {
   const mutation = useMutation({
     mutationFn: resetPasswordRequest,
     onSuccess: () => {
-      toast.success('Şifrəniz uğurla yeniləndi. İndi daxil ola bilərsiniz.')
+      toast.success(copy.successToast)
       navigate('/login')
     },
   })
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    const parsed = resetPasswordSchema.safeParse({
+    const parsed = createResetPasswordSchema(locale).safeParse({
       email,
       password,
       password_confirmation: passwordConfirmation,
@@ -58,24 +61,24 @@ export default function ResetPassword() {
 
   return (
     <AuthLayout
-      title="Yeni şifrə təyin et"
-      subtitle="Hesabın üçün güclü yeni şifrə seç."
+      title={copy.title}
+      subtitle={copy.subtitle}
       footer={
         <>
           <Link to="/login" className="font-medium text-accent hover:underline">
-            Giriş səhifəsinə qayıt
+            {copy.backToLogin}
           </Link>
         </>
       }
     >
       {!token ? (
         <p role="alert" className="text-sm text-danger">
-          Şifrə bərpa token-i tapılmadı. Zəhmət olmasa yeni bərpa linki tələb et.
+          {copy.missingToken}
         </p>
       ) : (
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <Input
-            label="Email"
+            label={copy.emailLabel}
             type="email"
             required
             autoComplete="email"
@@ -84,17 +87,17 @@ export default function ResetPassword() {
             onChange={(e) => setEmail(e.target.value)}
           />
           <Input
-            label="Yeni şifrə"
+            label={copy.newPasswordLabel}
             type="password"
             required
             autoComplete="new-password"
-            hint="Ən azı 8 simvol, böyük və kiçik hərf, rəqəm və xüsusi simvol"
+            hint={copy.passwordHint}
             error={fieldErrors.password}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
           <Input
-            label="Yeni şifrə (təkrar)"
+            label={copy.confirmNewPasswordLabel}
             type="password"
             required
             autoComplete="new-password"
@@ -105,12 +108,12 @@ export default function ResetPassword() {
 
           {mutation.isError && (
             <p role="alert" className="text-sm text-danger">
-              {getApiErrorMessage(mutation.error, 'Şifrə yenilənə bilmədi.')}
+              {getApiErrorMessage(mutation.error, copy.failedFallback)}
             </p>
           )}
 
           <Button type="submit" loading={mutation.isPending} className="w-full">
-            Şifrəni yenilə
+            {copy.submit}
           </Button>
         </form>
       )}

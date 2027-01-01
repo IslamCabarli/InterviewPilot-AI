@@ -4,9 +4,12 @@ import { useMutation } from '@tanstack/react-query'
 import { forgotPasswordRequest } from '../api/auth'
 import AuthLayout from '../components/AuthLayout'
 import { Button, Input } from '../components/ui'
+import { usePublicTranslations } from '../i18n/usePublicTranslations'
 import { getApiErrorMessage } from '../lib/errors'
 
 export default function ForgotPassword() {
+  const { t } = usePublicTranslations()
+  const copy = t.auth.forgotPassword
   const [email, setEmail] = useState('')
   const [sentMessage, setSentMessage] = useState<string | null>(null)
 
@@ -25,44 +28,47 @@ export default function ForgotPassword() {
 
   return (
     <AuthLayout
-      title="Şifrəni bərpa et"
-      subtitle="Email ünvanını daxil et, bərpa linki göndərək."
+      title={copy.title}
+      subtitle={copy.subtitle}
       footer={
         <>
-          Şifrəni xatırlayırsan?{' '}
+          {copy.rememberPassword}{' '}
           <Link to="/login" className="font-medium text-accent hover:underline">
-            Daxil ol
+            {copy.loginLink}
           </Link>
         </>
       }
     >
       {sentMessage ? (
-        <div role="status" className="space-y-4 rounded-md border border-border bg-surface-muted p-4 text-sm">
+        <div
+          role="status"
+          className="space-y-4 rounded-md border border-border bg-surface-muted p-4 text-sm"
+        >
           <p>{sentMessage}</p>
           <Link to="/login" className="inline-block font-medium text-accent hover:underline">
-            Giriş səhifəsinə qayıt
+            {copy.backToLogin}
           </Link>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
-            label="Email"
+            label={copy.emailLabel}
             type="email"
             required
             autoComplete="email"
-            placeholder="ad@example.com"
+            placeholder={copy.emailPlaceholder}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
 
           {mutation.isError && (
             <p role="alert" className="text-sm text-danger">
-              {getApiErrorMessage(mutation.error, 'Bərpa linki göndərilə bilmədi.')}
+              {getApiErrorMessage(mutation.error, copy.failedFallback)}
             </p>
           )}
 
           <Button type="submit" loading={mutation.isPending} className="w-full">
-            Bərpa linki göndər
+            {copy.submit}
           </Button>
         </form>
       )}

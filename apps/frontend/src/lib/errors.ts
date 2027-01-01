@@ -1,19 +1,22 @@
 import { isAxiosError } from 'axios'
-
-const DEFAULT_SERVER_MESSAGE = 'Serverdə xəta baş verdi. Bir az sonra yenidən yoxla.'
+import { useLocaleStore } from '../i18n/localeStore'
+import { PUBLIC_TRANSLATIONS } from '../i18n/publicTranslations'
 
 export function getApiErrorMessage(
   error: unknown,
   fallback: string,
-  serverMessage = DEFAULT_SERVER_MESSAGE,
+  serverMessage?: string,
 ): string {
+  const locale = useLocaleStore.getState().locale
+  const errCopy = PUBLIC_TRANSLATIONS[locale].errors
+
   if (!isAxiosError(error)) return fallback
 
-  if (!error.response) return 'Serverə qoşulmaq mümkün olmadı. Bağlantını yoxla.'
+  if (!error.response) return errCopy.networkUnavailable
 
   const { status } = error.response
-  if (status === 429) return 'Çox sayda cəhd edildi. Bir az gözləyib yenidən yoxla.'
-  if (status >= 500) return serverMessage
+  if (status === 429) return errCopy.tooManyRequests
+  if (status >= 500) return serverMessage ?? errCopy.serverDefault
 
   return fallback
 }

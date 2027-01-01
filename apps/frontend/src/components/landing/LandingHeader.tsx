@@ -12,21 +12,24 @@ const LOCALE_LINKS: { code: PublicLocale; label: string; to: string }[] = [
 ]
 
 export default function LandingHeader({
-  locale = 'az',
+  locale,
   isSubpage = false,
 }: {
   locale?: PublicLocale
   isSubpage?: boolean
 }) {
-  const copy = LANDING_CONTENT[locale].nav
+  const storeLocale = useLocaleStore((s) => s.locale)
   const setLocale = useLocaleStore((s) => s.setLocale)
-  const homePrefix = isSubpage ? (locale === 'az' ? '/' : `/${locale}`) : ''
+  const activeLocale = locale ?? storeLocale
+  const copy = LANDING_CONTENT[activeLocale].nav
+  const homePath = activeLocale === 'az' ? '/' : `/${activeLocale}`
+  const homePrefix = isSubpage ? homePath : ''
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-bg/80 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-8">
-          <Logo />
+          <Logo to={homePath} />
           <nav aria-label={copy.mainAriaLabel} className="hidden items-center gap-5 lg:flex">
             <a
               href={`${homePrefix}#features`}
@@ -61,13 +64,32 @@ export default function LandingHeader({
           </nav>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <nav
             aria-label={copy.languageSwitcherAriaLabel}
-            className="mr-1 hidden items-center rounded-md border border-border p-0.5 text-xs sm:inline-flex"
+            className="inline-flex items-center rounded-md border border-border p-0.5 text-xs sm:mr-1"
           >
             {LOCALE_LINKS.map((item) => {
-              const active = item.code === locale && !isSubpage
+              const active = item.code === activeLocale
+              const className = active
+                ? 'rounded bg-surface-muted px-2 py-1 font-medium text-text-primary'
+                : 'rounded px-2 py-1 text-text-secondary transition-colors hover:text-text-primary'
+
+              if (isSubpage) {
+                return (
+                  <button
+                    key={item.code}
+                    type="button"
+                    lang={item.code}
+                    aria-pressed={active}
+                    onClick={() => setLocale(item.code)}
+                    className={className}
+                  >
+                    {item.label}
+                  </button>
+                )
+              }
+
               return (
                 <Link
                   key={item.code}
@@ -75,11 +97,7 @@ export default function LandingHeader({
                   lang={item.code}
                   aria-current={active ? 'page' : undefined}
                   onClick={() => setLocale(item.code)}
-                  className={
-                    active
-                      ? 'rounded bg-surface-muted px-2 py-1 font-medium text-text-primary'
-                      : 'rounded px-2 py-1 text-text-secondary transition-colors hover:text-text-primary'
-                  }
+                  className={className}
                 >
                   {item.label}
                 </Link>

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion'
+import { usePublicTranslations } from '../../i18n/usePublicTranslations'
 
 export type ScoreTone = 'positive' | 'accent' | 'danger'
 
@@ -32,10 +33,11 @@ function CountUp({ value }: { value: number }) {
 }
 
 export default function ScoreRing({ score, tone }: { score: number; tone: ScoreTone }) {
+  const { t } = usePublicTranslations()
   const ratio = Math.min(Math.max(score / 100, 0), 1)
 
   return (
-    <div role="img" aria-label={`Ümumi bal: ${score} / 100`} className="relative h-36 w-36 shrink-0">
+    <div role="img" aria-label={t.a11y.overallScore(score)} className="relative h-36 w-36 shrink-0">
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-full w-full -rotate-90" aria-hidden>
         <circle
           cx={SIZE / 2}

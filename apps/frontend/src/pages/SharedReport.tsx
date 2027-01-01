@@ -11,30 +11,19 @@ import ScoreBar from '../components/ScoreBar'
 import SkipLink from '../components/SkipLink'
 import { Badge, Card, Eyebrow, Skeleton } from '../components/ui'
 import { buttonStyles } from '../components/ui/buttonStyles'
+import type { PublicLocale } from '../data/landingContent'
+import { usePublicTranslations } from '../i18n/usePublicTranslations'
 
-const scoreLabels: Record<string, { label: string; max: number }> = {
-  technical: { label: 'Texniki bilik', max: 25 },
-  communication: { label: 'Kommunikasiya', max: 20 },
-  confidence: { label: 'Özünəinam', max: 15 },
-  problem_solving: { label: 'Problem həlli', max: 20 },
-  best_practices: { label: 'Best practices', max: 20 },
-}
-
-const languageLabels: Record<string, string> = {
-  az: 'Azərbaycan',
-  en: 'English',
-  ru: 'Русский',
-}
-
-function getVerdict(score: number): { label: string; tone: ScoreTone } {
-  if (score >= 85) return { label: 'Əla nəticə', tone: 'positive' }
-  if (score >= 70) return { label: 'Yaxşı nəticə', tone: 'positive' }
-  if (score >= 50) return { label: 'Orta nəticə', tone: 'accent' }
-  return { label: 'Məşq tamamlandı', tone: 'danger' }
+const INTL_LOCALES: Record<PublicLocale, string> = {
+  az: 'az-AZ',
+  en: 'en-US',
+  ru: 'ru-RU',
 }
 
 export default function SharedReport() {
   const { token } = useParams()
+  const { locale, t } = usePublicTranslations()
+  const copy = t.sharedReport
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ['shared-report', token],
@@ -47,35 +36,45 @@ export default function SharedReport() {
     if (!data) return
     const typeLabel = getTypeLabel(data.interview.type)
     const scorePart =
-      data.interview.overall_score !== null ? `${data.interview.overall_score}/100` : 'Tamamlandı'
+      data.interview.overall_score !== null
+        ? `${data.interview.overall_score}/100`
+        : copy.completedShort
     document.title = `${data.candidate_name} · ${typeLabel} (${scorePart}) — InterviewPilot AI`
 
     const ogImage = document.head.querySelector<HTMLMetaElement>('meta[property="og:image"]')
     if (ogImage && data.og_image_url) {
       ogImage.setAttribute('content', data.og_image_url)
     }
-  }, [data])
+  }, [data, copy.completedShort])
+
+  const getVerdict = (score: number): { label: string; tone: ScoreTone } => {
+    if (score >= 85) return { label: copy.verdicts.excellent, tone: 'positive' }
+    if (score >= 70) return { label: copy.verdicts.good, tone: 'positive' }
+    if (score >= 50) return { label: copy.verdicts.average, tone: 'accent' }
+    return { label: copy.verdicts.completed, tone: 'danger' }
+  }
 
   const score = data?.interview.overall_score ?? null
   const verdict = score !== null ? getVerdict(score) : null
   const completedDate = data?.interview.completed_at
-    ? new Intl.DateTimeFormat('az-AZ', { dateStyle: 'medium' }).format(
+    ? new Intl.DateTimeFormat(INTL_LOCALES[locale], { dateStyle: 'medium' }).format(
         new Date(data.interview.completed_at),
       )
     : null
   const linkedInShareUrl = data?.share_url
     ? `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(data.share_url)}`
     : null
+  const homePath = locale === 'az' ? '/' : `/${locale}`
 
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="min-h-screen bg-bg" lang={locale}>
       <SkipLink />
       <LandingHeader isSubpage />
 
       <main id="main" tabIndex={-1} className="outline-none">
         <div className="mx-auto max-w-3xl px-6 py-12 sm:py-16">
           {isLoading && (
-            <div role="status" aria-label="Nəticə yüklənir" className="space-y-6">
+            <div role="status" aria-label={copy.loadingAria} className="space-y-6">
               <Skeleton className="h-10 w-64" />
               <Skeleton className="h-56 w-full" />
               <Skeleton className="h-48 w-full" />
@@ -84,12 +83,10 @@ export default function SharedReport() {
 
           {!isLoading && (isError || !data) && (
             <Card className="p-10 text-center">
-              <h1 className="font-display text-2xl font-semibold">Sertifikat tapılmadı</h1>
-              <p className="mt-2 text-sm text-text-secondary">
-                Bu paylaşım linki mövcud deyil və ya sahibi tərəfindən deaktiv edilib.
-              </p>
-              <Link to="/" className={buttonStyles({ className: 'mt-6' })}>
-                InterviewPilot AI ana səhifəsi
+              <h1 className="font-display text-2xl font-semibold">{copy.notFoundTitle}</h1>
+              <p className="mt-2 text-sm text-text-secondary">{copy.notFoundDescription}</p>
+              <Link to={homePath} className={buttonStyles({ className: 'mt-6' })}>
+                {copy.homeCta}
               </Link>
             </Card>
           )}
@@ -100,7 +97,7 @@ export default function SharedReport() {
                 <div>
                   <div className="inline-flex items-center gap-1.5 text-xs font-medium text-accent">
                     <Award className="h-4 w-4" aria-hidden />
-                    Təsdiqlənmiş AI Texniki Müsahibə Nəticəsi
+                    {copy.verifiedBadge}
                   </div>
                   <h1 className="mt-2 font-display text-3xl font-semibold tracking-tight">
                     {data.candidate_name}
@@ -110,7 +107,7 @@ export default function SharedReport() {
                     <Badge>{getDifficultyLabel(data.interview.difficulty)}</Badge>
                     {data.interview.language && (
                       <Badge>
-                        {languageLabels[data.interview.language] ?? data.interview.language}
+                        {copy.languageLabels[data.interview.language] ?? data.interview.language}
                       </Badge>
                     )}
                     {completedDate && (
@@ -126,7 +123,7 @@ export default function SharedReport() {
                     rel="noopener noreferrer"
                     className={buttonStyles({ variant: 'secondary', size: 'sm' })}
                   >
-                    LinkedIn-də paylaş
+                    {copy.shareLinkedIn}
                     <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                   </a>
                 )}
@@ -135,9 +132,9 @@ export default function SharedReport() {
               <Card className="flex flex-col items-center gap-8 border-accent/40 p-8 text-center md:flex-row md:text-left">
                 {score !== null && verdict && <ScoreRing score={score} tone={verdict.tone} />}
                 <div>
-                  <Eyebrow>AI Müsahibəçi Xülasəsi</Eyebrow>
+                  <Eyebrow>{copy.summaryEyebrow}</Eyebrow>
                   <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight">
-                    {verdict ? verdict.label : 'Müsahibə tamamlandı'}
+                    {verdict ? verdict.label : copy.completedFallback}
                   </h2>
                   <p className="mt-3 text-sm leading-relaxed text-text-secondary">
                     {data.report.summary}
@@ -147,14 +144,14 @@ export default function SharedReport() {
 
               {data.interview.score_breakdown && (
                 <Card className="p-8">
-                  <Eyebrow>5 meyar üzrə bal bölgüsü</Eyebrow>
+                  <Eyebrow>{copy.breakdownEyebrow}</Eyebrow>
                   <div className="mt-6 space-y-5">
                     {Object.entries(data.interview.score_breakdown).map(([key, value], index) => (
                       <ScoreBar
                         key={key}
-                        label={scoreLabels[key]?.label ?? key}
+                        label={copy.scoreLabels[key]?.label ?? key}
                         value={value}
-                        max={scoreLabels[key]?.max ?? 25}
+                        max={copy.scoreLabels[key]?.max ?? 25}
                         delay={0.1 + index * 0.06}
                       />
                     ))}
@@ -166,7 +163,7 @@ export default function SharedReport() {
                 <Card className="p-6">
                   <div className="flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 text-positive" aria-hidden />
-                    <Eyebrow>Önə çıxan güclü tərəflər</Eyebrow>
+                    <Eyebrow>{copy.strongPointsEyebrow}</Eyebrow>
                   </div>
                   <ul className="mt-4 space-y-2.5">
                     {data.report.strong_points.map((point, idx) => (
@@ -186,7 +183,7 @@ export default function SharedReport() {
                 <Card className="p-6">
                   <div className="flex items-center gap-2">
                     <BookOpen className="h-4 w-4 text-accent" aria-hidden />
-                    <Eyebrow>Müzakirə və tövsiyə mövzuları</Eyebrow>
+                    <Eyebrow>{copy.recommendedTopicsEyebrow}</Eyebrow>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {data.report.recommended_topics.map((topic, idx) => (
@@ -198,24 +195,22 @@ export default function SharedReport() {
 
               <Card className="flex flex-col items-start justify-between gap-6 border-accent bg-surface-muted/40 p-8 sm:flex-row sm:items-center">
                 <div>
-                  <Eyebrow>Özünü yoxla</Eyebrow>
+                  <Eyebrow>{copy.selfCheckEyebrow}</Eyebrow>
                   <h2 className="mt-2 font-display text-xl font-semibold tracking-tight">
-                    Bəs sən bu müsahibədən neçə bal toplayardın?
+                    {copy.selfCheckTitle}
                   </h2>
-                  <p className="mt-1.5 text-sm text-text-secondary">
-                    InterviewPilot AI ilə səsli və ya Live Coding texniki müsahibədən pulsuz keç, real səviyyəni öyrən.
-                  </p>
+                  <p className="mt-1.5 text-sm text-text-secondary">{copy.selfCheckDescription}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Link to="/register" className={buttonStyles({ size: 'lg' })}>
-                    Pulsuz başla
+                    {copy.startFreeCta}
                     <ArrowRight className="h-4 w-4" aria-hidden />
                   </Link>
                   <Link
                     to={`/interviews/${data.interview.type}`}
                     className={buttonStyles({ variant: 'secondary', size: 'lg' })}
                   >
-                    {getTypeLabel(data.interview.type)} sualları
+                    {copy.trackQuestionsCta(getTypeLabel(data.interview.type))}
                   </Link>
                 </div>
               </Card>

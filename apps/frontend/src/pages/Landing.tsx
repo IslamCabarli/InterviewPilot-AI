@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import Faq from '../components/landing/Faq'
 import Features from '../components/landing/Features'
 import FinalCta from '../components/landing/FinalCta'
@@ -8,8 +9,15 @@ import LandingHeader from '../components/landing/LandingHeader'
 import Tracks from '../components/landing/Tracks'
 import SkipLink from '../components/SkipLink'
 import type { PublicLocale } from '../data/landingContent'
+import { useLocaleStore } from '../i18n/localeStore'
 
 export default function Landing({ locale = 'az' }: { locale?: PublicLocale }) {
+  const setLocale = useLocaleStore((s) => s.setLocale)
+
+  useEffect(() => {
+    setLocale(locale)
+  }, [locale, setLocale])
+
   return (
     <div className="min-h-screen bg-bg" lang={locale}>
       <SkipLink />

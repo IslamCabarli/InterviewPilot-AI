@@ -1,3 +1,6 @@
+import { INTERVIEW_TRACKS_EN, INTERVIEW_TRACKS_RU } from './interviewTracks.localized'
+import type { PublicLocale } from './landingContent'
+
 export interface SampleInterviewQuestion {
   level: 'Easy' | 'Medium' | 'Hard' | 'Senior'
   question: string
@@ -389,6 +392,15 @@ export const INTERVIEW_TRACKS: InterviewTrackSeoData[] = [
   },
 ]
 
-export function getInterviewTrackBySlug(slug?: string): InterviewTrackSeoData | undefined {
-  return INTERVIEW_TRACKS.find((track) => track.slug === slug)
+export function getInterviewTracks(locale: PublicLocale = 'az'): InterviewTrackSeoData[] {
+  if (locale === 'en') return INTERVIEW_TRACKS_EN
+  if (locale === 'ru') return INTERVIEW_TRACKS_RU
+  return INTERVIEW_TRACKS
+}
+
+export function getInterviewTrackBySlug(
+  slug?: string,
+  locale: PublicLocale = 'az',
+): InterviewTrackSeoData | undefined {
+  return getInterviewTracks(locale).find((track) => track.slug === slug)
 }

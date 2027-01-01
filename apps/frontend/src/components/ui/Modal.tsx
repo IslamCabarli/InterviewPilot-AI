@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { usePublicTranslations } from '../../i18n/usePublicTranslations'
 
 interface ModalProps {
   open: boolean
@@ -11,6 +12,7 @@ interface ModalProps {
 export default function Modal({ open, onClose, title, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  const { t } = usePublicTranslations()
 
   useEffect(() => {
     const dialog = ref.current
@@ -37,7 +39,7 @@ export default function Modal({ open, onClose, title, children }: ModalProps) {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Bağla"
+            aria-label={t.a11y.close}
             className="text-text-secondary transition-colors hover:text-text-primary"
           >
             <X className="h-4 w-4" />

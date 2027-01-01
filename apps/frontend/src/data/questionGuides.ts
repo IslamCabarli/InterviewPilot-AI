@@ -1,3 +1,6 @@
+import { QUESTION_GUIDES_EN, QUESTION_GUIDES_RU } from './questionGuides.localized'
+import type { PublicLocale } from './landingContent'
+
 export interface GuideQuestionItem {
   question: string
   shortAnswer: string
@@ -249,6 +252,15 @@ export const QUESTION_GUIDES: QuestionGuide[] = [
   },
 ]
 
-export function getQuestionGuideBySlug(slug?: string): QuestionGuide | undefined {
-  return QUESTION_GUIDES.find((guide) => guide.slug === slug)
+export function getQuestionGuides(locale: PublicLocale = 'az'): QuestionGuide[] {
+  if (locale === 'en') return QUESTION_GUIDES_EN
+  if (locale === 'ru') return QUESTION_GUIDES_RU
+  return QUESTION_GUIDES
+}
+
+export function getQuestionGuideBySlug(
+  slug?: string,
+  locale: PublicLocale = 'az',
+): QuestionGuide | undefined {
+  return getQuestionGuides(locale).find((guide) => guide.slug === slug)
 }

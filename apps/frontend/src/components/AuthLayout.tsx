@@ -1,14 +1,9 @@
 import type { ReactNode } from 'react'
 import { Check } from 'lucide-react'
+import { usePublicTranslations } from '../i18n/usePublicTranslations'
 import Logo from './Logo'
-import { ThemeToggle } from './ui'
 import SkipLink from './SkipLink'
-
-const points = [
-  'Səslə real müsahibə təcrübəsi',
-  'Hər müsahibədən sonra ətraflı AI hesabatı',
-  'Məlumatların öz kompüterində qalır',
-]
+import { LanguageSwitcher, ThemeToggle } from './ui'
 
 interface AuthLayoutProps {
   title: string
@@ -18,20 +13,24 @@ interface AuthLayoutProps {
 }
 
 export default function AuthLayout({ title, subtitle, children, footer }: AuthLayoutProps) {
+  const { locale, t } = usePublicTranslations()
+  const copy = t.auth.layout
+  const homePath = locale === 'az' ? '/' : `/${locale}`
+
   return (
-    <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div className="grid min-h-screen lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]" lang={locale}>
       <SkipLink />
 
       <aside className="relative hidden overflow-hidden border-r border-border bg-surface-muted lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <Logo />
+        <Logo to={homePath} />
 
         <div className="relative z-10 max-w-md">
           <p className="font-display text-3xl font-semibold leading-tight tracking-tight">
-            Hər müsahibə səni bir addım irəli aparır.
+            {copy.tagline}
           </p>
 
           <ul className="mt-8 space-y-3">
-            {points.map((point) => (
+            {copy.points.map((point) => (
               <li key={point} className="flex items-start gap-3 text-sm text-text-secondary">
                 <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
                 {point}
@@ -40,9 +39,7 @@ export default function AuthLayout({ title, subtitle, children, footer }: AuthLa
           </ul>
         </div>
 
-        <p className="relative z-10 font-mono text-xs text-text-secondary">
-          Açıq mənbə · MIT
-        </p>
+        <p className="relative z-10 font-mono text-xs text-text-secondary">{copy.license}</p>
 
         <div
           aria-hidden
@@ -56,8 +53,11 @@ export default function AuthLayout({ title, subtitle, children, footer }: AuthLa
 
       <main id="main" tabIndex={-1} className="flex flex-col outline-none">
         <div className="flex items-center justify-between px-6 py-5 sm:px-10">
-          <Logo className="lg:invisible" />
-          <ThemeToggle />
+          <Logo to={homePath} className="lg:invisible" />
+          <div className="flex items-center gap-2">
+            <LanguageSwitcher />
+            <ThemeToggle />
+          </div>
         </div>
 
         <div className="flex flex-1 items-center justify-center px-6 pb-16 sm:px-10">

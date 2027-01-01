@@ -1,21 +1,28 @@
+import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useNavigate } from 'react-router'
+import { useLogin } from '../auth/queries'
 import AuthLayout from '../components/AuthLayout'
 import { Button, Input } from '../components/ui'
-import { useLogin } from '../auth/queries'
+import { usePublicTranslations } from '../i18n/usePublicTranslations'
 import { getAuthErrorMessage } from '../lib/errors'
-import { loginSchema, type LoginInput } from '../lib/validation'
+import { createLoginSchema, type LoginInput } from '../lib/validation'
 
 export default function Login() {
   const navigate = useNavigate()
   const loginMutation = useLogin()
+  const { locale, t } = usePublicTranslations()
+  const copy = t.auth.login
+
+  const schema = useMemo(() => createLoginSchema(locale), [locale])
+  const resolver = useMemo(() => zodResolver(schema), [schema])
 
   const {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<LoginInput>({ resolver: zodResolver(loginSchema) })
+  } = useForm<LoginInput>({ resolver })
 
   const onSubmit = (data: LoginInput) => {
     loginMutation.mutate(data, {
@@ -25,28 +32,28 @@ export default function Login() {
 
   return (
     <AuthLayout
-      title="Yenidən xoş gəldin"
-      subtitle="Hesabına daxil ol və təcrübəni davam etdir."
+      title={copy.title}
+      subtitle={copy.subtitle}
       footer={
         <>
-          Hesabın yoxdur?{' '}
+          {copy.noAccount}{' '}
           <Link to="/register" className="font-medium text-accent hover:underline">
-            Qeydiyyatdan keç
+            {copy.registerLink}
           </Link>
         </>
       }
     >
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
         <Input
-          label="Email"
+          label={copy.emailLabel}
           type="email"
           autoComplete="email"
-          placeholder="ad@example.com"
+          placeholder={copy.emailPlaceholder}
           error={errors.email?.message}
           {...register('email')}
         />
         <Input
-          label="Şifrə"
+          label={copy.passwordLabel}
           type="password"
           autoComplete="current-password"
           error={errors.password?.message}
@@ -55,18 +62,18 @@ export default function Login() {
 
         <div className="flex justify-end">
           <Link to="/forgot-password" className="text-xs font-medium text-accent hover:underline">
-            Şifrəni unutdun?
+            {copy.forgotPassword}
           </Link>
         </div>
 
         {loginMutation.isError && (
           <p role="alert" className="text-sm text-danger">
-            {getAuthErrorMessage(loginMutation.error, 'Email və ya şifrə yanlışdır.')}
+            {getAuthErrorMessage(loginMutation.error, copy.invalidCredentials)}
           </p>
         )}
 
         <Button type="submit" loading={loginMutation.isPending} className="w-full">
-          Daxil ol
+          {copy.submit}
         </Button>
       </form>
     </AuthLayout>

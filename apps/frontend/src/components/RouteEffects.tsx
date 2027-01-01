@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router'
+import { useLocaleStore } from '../i18n/localeStore'
 import { applyPageSeo } from '../lib/seo'
 
 export default function RouteEffects() {
   const { pathname } = useLocation()
+  const locale = useLocaleStore((s) => s.locale)
   const previousPath = useRef<string | null>(null)
   const announcerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const { title } = applyPageSeo(pathname)
+    const { title } = applyPageSeo(pathname, locale)
 
     const navigated = previousPath.current !== null && previousPath.current !== pathname
     previousPath.current = pathname
@@ -16,7 +18,7 @@ export default function RouteEffects() {
 
     if (announcerRef.current) announcerRef.current.textContent = title
     document.getElementById('main')?.focus({ preventScroll: true })
-  }, [pathname])
+  }, [pathname, locale])
 
   return <div ref={announcerRef} role="status" aria-live="polite" className="sr-only" />
 }

@@ -1,40 +1,59 @@
 import { z } from 'zod'
+import type { PublicLocale } from '../data/landingContent'
+import { PUBLIC_TRANSLATIONS } from '../i18n/publicTranslations'
 
-export const strongPasswordSchema = z
-  .string()
-  .min(8, 'Şifrə ən azı 8 simvol olmalıdır')
-  .regex(/[A-Z]/, 'Şifrədə ən azı 1 böyük hərf olmalıdır')
-  .regex(/[a-z]/, 'Şifrədə ən azı 1 kiçik hərf olmalıdır')
-  .regex(/[0-9]/, 'Şifrədə ən azı 1 rəqəm olmalıdır')
-  .regex(/[^A-Za-z0-9]/, 'Şifrədə ən azı 1 xüsusi simvol olmalıdır (məs. !@#$%)')
+export function createStrongPasswordSchema(locale: PublicLocale = 'az') {
+  const v = PUBLIC_TRANSLATIONS[locale].auth.validation
+  return z
+    .string()
+    .min(8, v.passwordMin)
+    .regex(/[A-Z]/, v.passwordUpper)
+    .regex(/[a-z]/, v.passwordLower)
+    .regex(/[0-9]/, v.passwordDigit)
+    .regex(/[^A-Za-z0-9]/, v.passwordSpecial)
+}
 
-export const registerSchema = z
-  .object({
-    name: z.string().trim().min(2, 'Ad ən azı 2 simvol olmalıdır'),
-    email: z.string().trim().email('Düzgün email daxil edin'),
-    password: strongPasswordSchema,
-    password_confirmation: z.string().min(1, 'Şifrəni təsdiqləyin'),
-  })
-  .refine((data) => data.password === data.password_confirmation, {
-    message: 'Şifrələr uyğun gəlmir',
-    path: ['password_confirmation'],
-  })
+export function createRegisterSchema(locale: PublicLocale = 'az') {
+  const v = PUBLIC_TRANSLATIONS[locale].auth.validation
+  return z
+    .object({
+      name: z.string().trim().min(2, v.nameMin),
+      email: z.string().trim().email(v.invalidEmail),
+      password: createStrongPasswordSchema(locale),
+      password_confirmation: z.string().min(1, v.confirmPasswordRequired),
+    })
+    .refine((data) => data.password === data.password_confirmation, {
+      message: v.passwordsMismatch,
+      path: ['password_confirmation'],
+    })
+}
 
-export const resetPasswordSchema = z
-  .object({
-    email: z.string().trim().email('Düzgün email daxil edin'),
-    password: strongPasswordSchema,
-    password_confirmation: z.string().min(1, 'Şifrəni təsdiqləyin'),
-  })
-  .refine((data) => data.password === data.password_confirmation, {
-    message: 'Şifrələr uyğun gəlmir',
-    path: ['password_confirmation'],
-  })
+export function createResetPasswordSchema(locale: PublicLocale = 'az') {
+  const v = PUBLIC_TRANSLATIONS[locale].auth.validation
+  return z
+    .object({
+      email: z.string().trim().email(v.invalidEmail),
+      password: createStrongPasswordSchema(locale),
+      password_confirmation: z.string().min(1, v.confirmPasswordRequired),
+    })
+    .refine((data) => data.password === data.password_confirmation, {
+      message: v.passwordsMismatch,
+      path: ['password_confirmation'],
+    })
+}
 
-export const loginSchema = z.object({
-  email: z.string().trim().email('Düzgün email daxil edin'),
-  password: z.string().min(1, 'Şifrə tələb olunur'),
-})
+export function createLoginSchema(locale: PublicLocale = 'az') {
+  const v = PUBLIC_TRANSLATIONS[locale].auth.validation
+  return z.object({
+    email: z.string().trim().email(v.invalidEmail),
+    password: z.string().min(1, v.passwordRequired),
+  })
+}
+
+export const strongPasswordSchema = createStrongPasswordSchema('az')
+export const registerSchema = createRegisterSchema('az')
+export const resetPasswordSchema = createResetPasswordSchema('az')
+export const loginSchema = createLoginSchema('az')
 
 export type RegisterInput = z.infer<typeof registerSchema>
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>
