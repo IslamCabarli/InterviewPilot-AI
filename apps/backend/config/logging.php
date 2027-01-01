@@ -65,9 +65,10 @@ return [
             'replace_placeholders' => true,
         ],
         'security' => [
-            'driver' => 'single',
+            'driver' => 'daily',
             'path' => storage_path('logs/security.log'),
             'level' => 'info',
+            'days' => 30,
         ],
 
         'daily' => [
