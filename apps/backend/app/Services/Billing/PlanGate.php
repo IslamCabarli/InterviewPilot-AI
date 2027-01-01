@@ -7,30 +7,38 @@ use Carbon\CarbonImmutable;
 
 class PlanGate
 {
-    public function currentPeriodStart(User $user): CarbonImmutable
+    /**
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable} [cycleStart, nextResetAt]
+     */
+    private function currentCycleBounds(User $user): array
     {
         $now = CarbonImmutable::now();
         $subscription = $user->activeSubscription();
 
         if ($subscription === null || $subscription->current_period_start === null) {
-            return $now->startOfMonth();
+            $start = $now->startOfMonth();
+
+            return [$start, $start->addMonth()];
         }
 
         $anchor = CarbonImmutable::instance($subscription->current_period_start);
+        $periodEnd = $subscription->current_period_end !== null
+            ? CarbonImmutable::instance($subscription->current_period_end)
+            : null;
 
         if ($anchor->greaterThan($now)) {
-            return $anchor;
+            return [$anchor, $anchor->addMonthNoOverflow()];
         }
 
         $isMultiMonth = $subscription->interval === 'yearly'
             || (
                 $subscription->interval !== 'monthly'
-                && $subscription->current_period_end !== null
-                && $anchor->diffInDays($subscription->current_period_end) > 35
+                && $periodEnd !== null
+                && $anchor->diffInDays($periodEnd) > 35
             );
 
         if (! $isMultiMonth) {
-            return $anchor;
+            return [$anchor, $periodEnd ?? $anchor->addMonthNoOverflow()];
         }
 
         $months = max(0, (($now->year - $anchor->year) * 12) + ($now->month - $anchor->month));
@@ -46,7 +54,22 @@ class PlanGate
             $cycleStart = $anchor->addMonthsNoOverflow($months);
         }
 
-        return $cycleStart;
+        $nextReset = $anchor->addMonthsNoOverflow($months + 1);
+        if ($periodEnd !== null && $periodEnd->lessThan($nextReset)) {
+            $nextReset = $periodEnd;
+        }
+
+        return [$cycleStart, $nextReset];
+    }
+
+    public function currentPeriodStart(User $user): CarbonImmutable
+    {
+        return $this->currentCycleBounds($user)[0];
+    }
+
+    public function nextQuotaResetAt(User $user): CarbonImmutable
+    {
+        return $this->currentCycleBounds($user)[1];
     }
 
     public function usedThisPeriod(User $user): int

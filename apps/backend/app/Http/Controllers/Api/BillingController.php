@@ -22,6 +22,7 @@ class BillingController extends Controller
             'usage' => [
                 'interviews_used' => $gate->usedThisPeriod($user),
                 'interviews_limit' => $gate->limit($user),
+                'quota_resets_at' => $gate->nextQuotaResetAt($user),
             ],
             'subscription' => $subscription ? [
                 'status' => $subscription->status,

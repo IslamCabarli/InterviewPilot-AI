@@ -20,9 +20,29 @@ const INTL_LOCALES: Record<AppLocale, string> = {
   ru: 'ru-RU',
 }
 
-function formatBillingDate(iso: string | null, locale: AppLocale): string | null {
+const AZ_MONTHS = [
+  'Yanvar',
+  'Fevral',
+  'Mart',
+  'Aprel',
+  'May',
+  'İyun',
+  'İyul',
+  'Avqust',
+  'Sentyabr',
+  'Oktyabr',
+  'Noyabr',
+  'Dekabr',
+]
+
+function formatBillingDate(iso: string | null | undefined, locale: AppLocale): string | null {
   if (!iso) return null
-  return new Intl.DateTimeFormat(INTL_LOCALES[locale], { dateStyle: 'medium' }).format(new Date(iso))
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return null
+  if (locale === 'az') {
+    return `${date.getDate()} ${AZ_MONTHS[date.getMonth()]} ${date.getFullYear()}`
+  }
+  return new Intl.DateTimeFormat(INTL_LOCALES[locale], { dateStyle: 'medium' }).format(date)
 }
 
 function buildWhatsAppUpgradeUrl(
@@ -60,6 +80,7 @@ export default function Billing() {
   const isPro = data?.plan === 'pro'
   const subscription = data?.subscription ?? null
   const periodEnd = formatBillingDate(subscription?.current_period_end ?? null, locale)
+  const quotaResetsAt = formatBillingDate(data?.usage.quota_resets_at ?? null, locale)
 
   const used = data?.usage.interviews_used ?? 0
   const limit = data?.usage.interviews_limit ?? 0
@@ -140,6 +161,11 @@ export default function Billing() {
                   >
                     <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
                   </div>
+                  {quotaResetsAt && (
+                    <p className="mt-2 text-xs text-text-secondary">
+                      {t.billing.quotaResetsAt(quotaResetsAt)}
+                    </p>
+                  )}
                 </div>
               </Card>
             </section>

@@ -282,6 +282,7 @@ export interface AppTranslations {
     manageSubscription: string
     interviewsThisPeriod: string
     interviewsProgressAria: string
+    quotaResetsAt: (date: string) => string
     upgradeEyebrow: string
     intervalAria: string
     monthly: string
@@ -652,6 +653,7 @@ export const APP_TRANSLATIONS: Record<AppLocale, AppTranslations> = {
       manageSubscription: 'Abunəliyi idarə et',
       interviewsThisPeriod: 'Bu dövrdəki müsahibələr',
       interviewsProgressAria: 'Bu dövrdə istifadə olunan müsahibələr',
+      quotaResetsAt: (date) => `Aylıq limit yenilənir: ${date}`,
       upgradeEyebrow: 'Pro plana keç',
       intervalAria: 'Ödəniş dövrü',
       monthly: 'Aylıq',
@@ -1031,6 +1033,7 @@ export const APP_TRANSLATIONS: Record<AppLocale, AppTranslations> = {
       manageSubscription: 'Manage subscription',
       interviewsThisPeriod: 'Interviews this period',
       interviewsProgressAria: 'Interviews used this period',
+      quotaResetsAt: (date) => `Monthly quota resets on ${date}`,
       upgradeEyebrow: 'Upgrade to Pro',
       intervalAria: 'Billing interval',
       monthly: 'Monthly',
@@ -1410,6 +1413,7 @@ export const APP_TRANSLATIONS: Record<AppLocale, AppTranslations> = {
       manageSubscription: 'Управлять подпиской',
       interviewsThisPeriod: 'Интервью за этот период',
       interviewsProgressAria: 'Использовано интервью за период',
+      quotaResetsAt: (date) => `Месячный лимит обновится: ${date}`,
       upgradeEyebrow: 'Перейти на Pro',
       intervalAria: 'Период оплаты',
       monthly: 'Месяц',

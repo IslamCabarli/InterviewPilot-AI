@@ -28,6 +28,11 @@ TTS_TIMEOUT_SECONDS = float(os.getenv("TTS_TIMEOUT_SECONDS", "25"))
 MAX_CONCURRENT_REQUESTS = int(os.getenv("MAX_CONCURRENT_REQUESTS", "4"))
 PIPER_LENGTH_SCALE = os.getenv("PIPER_LENGTH_SCALE", "0.85")
 EDGE_TTS_RATE = os.getenv("EDGE_TTS_RATE", "+12%")
+EDGE_TTS_RATES: dict[str, str] = {
+    "az": os.getenv("EDGE_TTS_RATE_AZ", EDGE_TTS_RATE),
+    "en": os.getenv("EDGE_TTS_RATE_EN", EDGE_TTS_RATE),
+    "ru": os.getenv("EDGE_TTS_RATE_RU", "-5%"),
+}
 
 EDGE_VOICES: dict[tuple[str, str], str] = {
     ("az", "female"): "az-AZ-BanuNeural",
@@ -69,7 +74,8 @@ def _clean_for_speech(text: str) -> str:
 
 async def _run_edge_tts(text: str, language: str, voice: str) -> bytes:
     voice_name = EDGE_VOICES.get((language, voice), EDGE_VOICES[("en", "female")])
-    communicate = edge_tts.Communicate(text, voice=voice_name, rate=EDGE_TTS_RATE)
+    rate = EDGE_TTS_RATES.get(language, EDGE_TTS_RATE)
+    communicate = edge_tts.Communicate(text, voice=voice_name, rate=rate)
     chunks: list[bytes] = []
     async for chunk in communicate.stream():
         if chunk.get("type") == "audio" and chunk.get("data"):

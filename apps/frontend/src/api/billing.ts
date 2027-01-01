@@ -14,6 +14,7 @@ export interface BillingStatus {
   usage: {
     interviews_used: number
     interviews_limit: number
+    quota_resets_at?: string | null
   }
   subscription: {
     status: string

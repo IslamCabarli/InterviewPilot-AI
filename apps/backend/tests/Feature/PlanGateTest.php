@@ -58,6 +58,7 @@ class PlanGateTest extends TestCase
         $this->assertSame(20, $gate->usedThisPeriod($user));
         $this->assertSame(20, $gate->limit($user));
         $this->assertFalse($gate->canStartInterview($user));
+        $this->assertSame('2026-02-15 10:00:00', $gate->nextQuotaResetAt($user)->format('Y-m-d H:i:s'));
 
         // Still inside month 1 on Feb 14 -> still blocked
         $this->travelTo(CarbonImmutable::parse('2026-02-14 23:59:59'));
@@ -68,6 +69,7 @@ class PlanGateTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-02-15 10:00:00'));
         $this->assertSame(0, $gate->usedThisPeriod($user));
         $this->assertTrue($gate->canStartInterview($user));
+        $this->assertSame('2026-03-15 10:00:00', $gate->nextQuotaResetAt($user)->format('Y-m-d H:i:s'));
 
         // User takes 5 interviews in month 2
         for ($i = 0; $i < 5; $i++) {
