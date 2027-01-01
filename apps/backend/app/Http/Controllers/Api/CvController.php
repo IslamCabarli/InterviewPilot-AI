@@ -44,20 +44,28 @@ class CvController extends Controller
         ]);
 
         $disk = config('filesystems.default', 'local');
-
-        if ($user->cv_path) {
-            Storage::disk($disk)->delete($user->cv_path);
-        }
+        $oldPath = $user->cv_path;
 
         $file = $request->file('cv');
-        $path = $file->store('cvs/'.$user->id, $disk);
         $text = mb_substr($this->parser->extractText($file), 0, self::MAX_CV_TEXT_CHARS);
+        $path = $file->store('cvs/'.$user->id, $disk);
 
-        $user->update([
-            'cv_path' => $path,
-            'cv_text' => $text,
-            'cv_uploaded_at' => now(),
-        ]);
+        try {
+            $user->update([
+                'cv_path' => $path,
+                'cv_text' => $text,
+                'cv_uploaded_at' => now(),
+            ]);
+        } catch (\Throwable $e) {
+            if ($path) {
+                Storage::disk($disk)->delete($path);
+            }
+            throw $e;
+        }
+
+        if ($oldPath && $oldPath !== $path) {
+            Storage::disk($disk)->delete($oldPath);
+        }
 
         return response()->json([
             'message' => 'CV uğurla yükləndi.',
