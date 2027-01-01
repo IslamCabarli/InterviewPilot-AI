@@ -187,7 +187,9 @@ HTML;
 
     private function siteUrl(): string
     {
-        $configured = rtrim((string) config('app.frontend_url', config('app.url', 'https://interviewpilotai.tech')), '/');
+        $raw = (string) config('app.frontend_url', config('app.url', 'https://interviewpilotai.tech'));
+        $first = trim(explode(',', $raw)[0]);
+        $configured = rtrim($first, '/');
 
         return $configured !== '' ? $configured : 'https://interviewpilotai.tech';
     }
