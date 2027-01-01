@@ -6,9 +6,10 @@ export default function Waveform({ stream }: { stream: MediaStream | null }) {
   const barsRef = useRef<(HTMLSpanElement | null)[]>([])
 
   useEffect(() => {
-    if (!stream) return
+    if (!stream || typeof AudioContext === 'undefined') return
 
     const context = new AudioContext()
+    void context.resume().catch(() => {})
     const source = context.createMediaStreamSource(stream)
     const analyser = context.createAnalyser()
     analyser.fftSize = 128
@@ -35,7 +36,7 @@ export default function Waveform({ stream }: { stream: MediaStream | null }) {
     return () => {
       cancelAnimationFrame(frame)
       source.disconnect()
-      void context.close()
+      void context.close().catch(() => {})
     }
   }, [stream])
 
