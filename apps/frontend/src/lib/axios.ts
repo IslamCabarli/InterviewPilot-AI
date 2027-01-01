@@ -1,7 +1,6 @@
 import axios from 'axios'
 import { useAuthStore } from '../auth/authStore'
 import { queryClient } from '../app/queryClient'
-import { authKeys } from '../auth/queryKeys'
 
 const DEFAULT_DEV_HOST =
   typeof window !== 'undefined' && window.location.hostname ? window.location.hostname : 'localhost'
@@ -46,7 +45,7 @@ api.interceptors.response.use(
     // işləmək təhlükəsizdir.
     if (error.response?.status === 401) {
       useAuthStore.getState().clearSession()
-      queryClient.removeQueries({ queryKey: authKeys.me })
+      queryClient.clear()
     }
     return Promise.reject(error)
   },

@@ -31,7 +31,6 @@ export default function App() {
     <Suspense fallback={<LoadingScreen />}>
       <Routes>
         <Route element={<GuestRoute />}>
-          <Route path="/" element={<Landing locale="az" />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -39,6 +38,7 @@ export default function App() {
         </Route>
 
         {/* Public indexable SEO pages (accessible to crawlers, guests, and signed-in users) */}
+        <Route path="/" element={<Landing locale="az" />} />
         <Route path="/en" element={<Landing locale="en" />} />
         <Route path="/ru" element={<Landing locale="ru" />} />
         <Route path="/interviews/:slug" element={<TrackLanding />} />
