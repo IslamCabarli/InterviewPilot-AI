@@ -17,13 +17,6 @@ return [
             'voice' => true,
             'cv' => true,
             'full_report' => true,
-            // Provayder -> interval -> məhsul ID-si
-            'products' => [
-                'polar' => [
-                    'monthly' => env('POLAR_PRODUCT_PRO_MONTHLY'),
-                    'yearly' => env('POLAR_PRODUCT_PRO_YEARLY'),
-                ],
-            ],
         ],
     ],
 ];

@@ -7,10 +7,7 @@ use App\Models\Question;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Ai\AiProviderInterface;
-use App\Services\Billing\BillingEventProcessor;
-use App\Services\Billing\SubscriptionSnapshot;
 use App\Services\Speech\TextToSpeechInterface;
-use Carbon\CarbonImmutable;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -38,7 +35,7 @@ class ProductionSecurityTest extends TestCase
 
         Subscription::create([
             'user_id' => $user->id,
-            'provider' => 'polar',
+            'provider' => 'manual',
             'provider_subscription_id' => 'sub_pro_'.$user->id,
             'plan' => 'pro',
             'interval' => 'monthly',
@@ -211,46 +208,6 @@ class ProductionSecurityTest extends TestCase
         Storage::disk('local')->assertMissing('cvs/user.pdf');
     }
 
-    public function test_billing_event_processor_ignores_out_of_order_stale_events(): void
-    {
-        $user = User::factory()->create();
-        $processor = app(BillingEventProcessor::class);
-
-        $newer = new SubscriptionSnapshot(
-            providerSubscriptionId: 'sub_order_test',
-            providerCustomerId: 'cus_1',
-            userId: $user->id,
-            plan: 'pro',
-            interval: 'monthly',
-            status: 'canceled',
-            periodStart: CarbonImmutable::parse('2026-12-01T00:00:00Z'),
-            periodEnd: CarbonImmutable::parse('2027-01-01T00:00:00Z'),
-            cancelAtPeriodEnd: true,
-            endsAt: CarbonImmutable::parse('2027-01-01T00:00:00Z'),
-            providerUpdatedAt: CarbonImmutable::parse('2026-12-20T12:00:00Z'),
-        );
-
-        $older = new SubscriptionSnapshot(
-            providerSubscriptionId: 'sub_order_test',
-            providerCustomerId: 'cus_1',
-            userId: $user->id,
-            plan: 'pro',
-            interval: 'monthly',
-            status: 'active',
-            periodStart: CarbonImmutable::parse('2026-12-01T00:00:00Z'),
-            periodEnd: CarbonImmutable::parse('2027-01-01T00:00:00Z'),
-            cancelAtPeriodEnd: false,
-            endsAt: null,
-            providerUpdatedAt: CarbonImmutable::parse('2026-12-19T12:00:00Z'),
-        );
-
-        $processor->syncSubscription('polar', $newer);
-        $processor->syncSubscription('polar', $older);
-
-        $sub = Subscription::where('provider_subscription_id', 'sub_order_test')->firstOrFail();
-        $this->assertSame('canceled', $sub->status);
-    }
-
     public function test_security_headers_are_attached_to_responses(): void
     {
         $this->get('/up')
@@ -271,31 +228,6 @@ class ProductionSecurityTest extends TestCase
             ])
             ->assertStatus(422)
             ->assertJsonValidationErrors(['type']);
-    }
-
-    public function test_polar_webhook_rejects_empty_secret_forgery(): void
-    {
-        config(['services.polar.webhook_secret' => '']);
-
-        $id = 'evt_forged_1';
-        $timestamp = (string) time();
-        $body = json_encode(['type' => 'subscription.active', 'data' => ['id' => 'sub_fake']]);
-        $forgedSignature = 'v1,'.base64_encode(hash_hmac('sha256', "{$id}.{$timestamp}.{$body}", '', true));
-
-        $this->call(
-            'POST',
-            '/api/webhooks/polar',
-            [],
-            [],
-            [],
-            [
-                'CONTENT_TYPE' => 'application/json',
-                'HTTP_WEBHOOK_ID' => $id,
-                'HTTP_WEBHOOK_TIMESTAMP' => $timestamp,
-                'HTTP_WEBHOOK_SIGNATURE' => $forgedSignature,
-            ],
-            $body,
-        )->assertStatus(403);
     }
 
     public function test_evaluator_clamps_out_of_range_scores_and_wraps_transcript(): void

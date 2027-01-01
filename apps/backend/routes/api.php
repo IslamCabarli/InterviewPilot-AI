@@ -6,7 +6,6 @@ use App\Http\Controllers\Api\CvController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\GamificationController;
 use App\Http\Controllers\Api\InterviewController;
-use App\Http\Controllers\Api\PolarWebhookController;
 use App\Http\Controllers\Api\SharedReportController;
 use App\Http\Controllers\Api\SpeechController;
 use Illuminate\Support\Facades\Broadcast;
@@ -105,15 +104,10 @@ Route::middleware(['auth:sanctum', 'throttle:speech'])
 |--------------------------------------------------------------------------
 */
 
-// Autentifikasiya YOXDUR: Polar çağırır, imza controller-də yoxlanılır
-Route::post('/webhooks/polar', PolarWebhookController::class)->middleware('throttle:60,1');
-
 Route::middleware('auth:sanctum')
     ->prefix('billing')
     ->group(function () {
         Route::get('/status', [BillingController::class, 'status']);
-        Route::post('/checkout', [BillingController::class, 'checkout'])->middleware('throttle:10,1');
-        Route::post('/portal', [BillingController::class, 'portal'])->middleware('throttle:10,1');
     });
 
 /*

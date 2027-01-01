@@ -28,13 +28,3 @@ export const getBillingStatus = async (): Promise<BillingStatus> => {
   const res = await api.get<BillingStatus>('/billing/status')
   return res.data
 }
-
-export const createCheckout = async (interval: BillingInterval): Promise<string> => {
-  const res = await api.post<{ url: string }>('/billing/checkout', { plan: 'pro', interval })
-  return res.data.url
-}
-
-export const createPortal = async (): Promise<string> => {
-  const res = await api.post<{ url: string }>('/billing/portal')
-  return res.data.url
-}

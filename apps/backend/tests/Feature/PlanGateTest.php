@@ -40,7 +40,7 @@ class PlanGateTest extends TestCase
         $start = CarbonImmutable::parse('2026-01-15 10:00:00');
         Subscription::create([
             'user_id' => $user->id,
-            'provider' => 'polar',
+            'provider' => 'manual',
             'provider_subscription_id' => 'sub_yearly_quota_test',
             'plan' => 'pro',
             'interval' => 'yearly',
@@ -132,7 +132,7 @@ class PlanGateTest extends TestCase
         $start = CarbonImmutable::parse('2026-01-15 10:00:00');
         Subscription::create([
             'user_id' => $user->id,
-            'provider' => 'polar',
+            'provider' => 'manual',
             'provider_subscription_id' => 'sub_yearly_upgrade',
             'plan' => 'pro',
             'interval' => 'yearly',
@@ -167,7 +167,7 @@ class PlanGateTest extends TestCase
         $monthlyUser = User::factory()->create();
         Subscription::create([
             'user_id' => $monthlyUser->id,
-            'provider' => 'polar',
+            'provider' => 'manual',
             'provider_subscription_id' => 'sub_monthly_quota',
             'plan' => 'pro',
             'interval' => 'monthly',

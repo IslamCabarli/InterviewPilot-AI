@@ -5,8 +5,6 @@ namespace App\Providers;
 use App\Services\Ai\AiProviderInterface;
 use App\Services\Ai\GeminiProvider;
 use App\Services\Ai\OllamaProvider;
-use App\Services\Billing\BillingProvider;
-use App\Services\Billing\PolarBillingProvider;
 use App\Services\Speech\FasterWhisperProvider;
 use App\Services\Speech\GeminiSpeechProvider;
 use App\Services\Speech\PiperProvider;
@@ -56,18 +54,6 @@ class AppServiceProvider extends ServiceProvider
                 'piper' => new PiperProvider,
                 default => new PiperProvider,
             };
-        });
-
-        $this->app->singleton(BillingProvider::class, function () {
-            $config = config('services.polar');
-
-            return new PolarBillingProvider(
-                accessToken: (string) $config['access_token'],
-                webhookSecret: (string) $config['webhook_secret'],
-                baseUrl: $config['environment'] === 'production'
-                    ? 'https://api.polar.sh/v1'
-                    : 'https://sandbox-api.polar.sh/v1',
-            );
         });
     }
 

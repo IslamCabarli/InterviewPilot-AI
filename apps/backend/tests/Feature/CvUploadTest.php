@@ -20,7 +20,7 @@ class CvUploadTest extends TestCase
         $user = User::factory()->create();
         Subscription::create([
             'user_id' => $user->id,
-            'provider' => 'polar',
+            'provider' => 'manual',
             'provider_subscription_id' => 'sub_cv_test',
             'plan' => 'pro',
             'interval' => 'monthly',

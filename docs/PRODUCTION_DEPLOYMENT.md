@@ -91,5 +91,4 @@ Restore testi (staging və ya bərpa zamanı):
 - `https://app.yourdomain.com/up` → `200 OK`
 - `curl -I https://app.yourdomain.com` → HSTS, CSP, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` başlıqları
 - Qeydiyyat, email təsdiqi, şifrə bərpası, giriş/çıxış və hesab silmə axınlarını test edin
-- Polar dashboard-da production webhook URL-ni `https://app.yourdomain.com/api/webhooks/polar` olaraq qeyd edin
 - `docker compose -f docker-compose.prod.yml ps` ilə bütün servislərin `healthy` olduğunu yoxlayın
