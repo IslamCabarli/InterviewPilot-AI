@@ -31,7 +31,14 @@ class Subscription extends Model
 
     public function grantsAccess(): bool
     {
-        return in_array($this->status, ['active', 'trialing'], true)
-            && ($this->ends_at === null || $this->ends_at->isFuture());
+        if (in_array($this->status, ['active', 'trialing'], true)) {
+            return $this->ends_at === null || $this->ends_at->isFuture();
+        }
+
+        if ($this->status === 'canceled') {
+            return $this->ends_at !== null && $this->ends_at->isFuture();
+        }
+
+        return false;
     }
 }
