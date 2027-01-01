@@ -5,6 +5,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 
 import edge_tts
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -27,6 +28,7 @@ VOICE_MODEL = os.getenv(
 )
 MAX_TEXT_LENGTH = int(os.getenv("TTS_MAX_TEXT_LENGTH", "2000"))
 TTS_TIMEOUT_SECONDS = float(os.getenv("TTS_TIMEOUT_SECONDS", "25"))
+EDGE_TTS_TIMEOUT_SECONDS = float(os.getenv("EDGE_TTS_TIMEOUT_SECONDS", "15"))
 MAX_CONCURRENT_REQUESTS = int(os.getenv("MAX_CONCURRENT_REQUESTS", "4"))
 PIPER_LENGTH_SCALE = os.getenv("PIPER_LENGTH_SCALE", "0.85")
 EDGE_TTS_RATE = os.getenv("EDGE_TTS_RATE", "+12%")
@@ -48,7 +50,12 @@ EDGE_VOICES: dict[tuple[str, str], str] = {
 if APP_ENV == "production" and not SERVICE_SECRET:
     raise RuntimeError("SPEECH_SERVICE_SECRET must be set in production.")
 
-app = FastAPI(title="InterviewPilot TTS Service")
+docs_kwargs = (
+    {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    if APP_ENV == "production"
+    else {}
+)
+app = FastAPI(title="InterviewPilot TTS Service", **docs_kwargs)
 semaphore = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
 
 
@@ -66,12 +73,13 @@ class SynthesizeRequest(BaseModel):
 
 
 def _clean_for_speech(text: str) -> str:
-    # Remove fenced code blocks and markdown formatting so TTS reads clean prose
+    # Remove fenced code blocks and markdown formatting while preserving C# / F#
     cleaned = re.sub(r"```[\s\S]*?```", " ", text)
     cleaned = re.sub(r"`([^`]+)`", r"\1", cleaned)
-    cleaned = re.sub(r"[*_#~]+", "", cleaned)
+    cleaned = re.sub(r"(?m)^#+\s+", "", cleaned)
+    cleaned = re.sub(r"[*_~]+", "", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip()
-    return cleaned or text.strip()
+    return cleaned
 
 
 async def _run_edge_tts(text: str, language: str, voice: str) -> bytes:
@@ -88,7 +96,7 @@ async def _run_edge_tts(text: str, language: str, voice: str) -> bytes:
     return audio
 
 
-def _run_piper(text: str, output_path: str) -> bytes:
+def _run_piper(text: str, output_path: str, timeout: float) -> bytes:
     process = subprocess.run(
         [
             PIPER_EXE,
@@ -102,7 +110,7 @@ def _run_piper(text: str, output_path: str) -> bytes:
         input=text.encode("utf-8"),
         capture_output=True,
         check=False,
-        timeout=TTS_TIMEOUT_SECONDS,
+        timeout=max(1.0, timeout),
     )
 
     if process.returncode != 0:
@@ -115,37 +123,51 @@ def _run_piper(text: str, output_path: str) -> bytes:
 
 @app.post("/synthesize", dependencies=[Depends(verify_internal_secret)])
 async def synthesize(req: SynthesizeRequest):
-    cleaned = normalize_for_tts(_clean_for_speech(req.text), req.language)
+    stripped = _clean_for_speech(req.text)
+    if not stripped:
+        raise HTTPException(status_code=422, detail="Text contains no speakable content.")
+
+    cleaned = normalize_for_tts(stripped, req.language)
+    deadline = time.monotonic() + TTS_TIMEOUT_SECONDS
 
     async with semaphore:
         # 1. Primary: Microsoft Edge Neural TTS (natural AZ / RU / EN male & female voices)
+        edge_budget = min(EDGE_TTS_TIMEOUT_SECONDS, max(1.0, deadline - time.monotonic()))
         try:
             audio_bytes = await asyncio.wait_for(
                 _run_edge_tts(cleaned, req.language, req.voice),
-                timeout=TTS_TIMEOUT_SECONDS,
+                timeout=edge_budget,
             )
             return Response(content=audio_bytes, media_type="audio/mpeg")
         except Exception as exc:
-            logger.warning("edge-tts failed (%s), falling back to Piper: %s", type(exc).__name__, exc)
+            logger.warning("edge-tts failed (%s): %s", type(exc).__name__, exc)
 
-        # 2. Fallback: Local offline Piper TTS
-        if not os.path.isfile(PIPER_EXE) or not os.path.isfile(VOICE_MODEL):
+        # 2. Fallback: Local offline Piper TTS (English model only — avoid garbled AZ/RU output)
+        if req.language != "en" or not os.path.isfile(PIPER_EXE) or not os.path.isfile(VOICE_MODEL):
             raise HTTPException(status_code=503, detail="TTS service unavailable.")
+
+        remaining = deadline - time.monotonic()
+        if remaining <= 1.0:
+            raise HTTPException(status_code=504, detail="Speech synthesis timed out.")
 
         tmp_path = ""
         try:
             with tempfile.NamedTemporaryFile(delete=False, suffix=".wav") as tmp:
                 tmp_path = tmp.name
 
-            audio_bytes = await asyncio.to_thread(_run_piper, cleaned, tmp_path)
+            audio_bytes = await asyncio.to_thread(_run_piper, cleaned, tmp_path, remaining)
             return Response(content=audio_bytes, media_type="audio/wav")
         except subprocess.TimeoutExpired as exc:
             raise HTTPException(status_code=504, detail="Speech synthesis timed out.") from exc
-        except RuntimeError as exc:
-            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        except RuntimeError:
+            logger.exception("Piper TTS synthesis failed")
+            raise HTTPException(status_code=500, detail="Speech synthesis failed.")
         finally:
             if tmp_path and os.path.exists(tmp_path):
-                os.remove(tmp_path)
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
 
 
 @app.get("/health")
