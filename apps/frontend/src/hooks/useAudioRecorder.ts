@@ -28,16 +28,47 @@ export function useAudioRecorder() {
   const recorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
   const vadCleanupRef = useRef<(() => void) | null>(null)
+  const mountedRef = useRef(true)
+  const attemptRef = useRef(0)
+  const stopPromiseRef = useRef<Promise<Blob> | null>(null)
 
   const stopVad = useCallback(() => {
     vadCleanupRef.current?.()
     vadCleanupRef.current = null
   }, [])
 
+  const cleanupActiveRecorder = useCallback(() => {
+    stopVad()
+    const existing = recorderRef.current
+    if (!existing) return
+
+    existing.ondataavailable = null
+    existing.onstop = null
+    if (existing.state !== 'inactive') {
+      try {
+        existing.stop()
+      } catch {
+        /* ignore already-stopped recorder */
+      }
+    }
+    stopTracks(existing.stream)
+    recorderRef.current = null
+    stopPromiseRef.current = null
+  }, [stopVad])
+
   const startRecording = useCallback(
     async (options?: StartRecordingOptions) => {
-      stopVad()
+      cleanupActiveRecorder()
+      const attemptId = ++attemptRef.current
+
       const mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+
+      // Komponent unmount olubsa və ya yeni startRecording çağırılıbsa mikrofonu dərhal bağla
+      if (!mountedRef.current || attemptId !== attemptRef.current) {
+        stopTracks(mediaStream)
+        return
+      }
+
       const mimeType = pickSupportedAudioMimeType()
       const recorder = mimeType
         ? new MediaRecorder(mediaStream, { mimeType })
@@ -45,7 +76,9 @@ export function useAudioRecorder() {
       chunksRef.current = []
 
       recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunksRef.current.push(event.data)
+        if (recorderRef.current === recorder && event.data.size > 0) {
+          chunksRef.current.push(event.data)
+        }
       }
 
       recorder.start(250)
@@ -56,6 +89,7 @@ export function useAudioRecorder() {
       if (options?.onSilence && typeof AudioContext !== 'undefined') {
         try {
           const audioCtx = new AudioContext()
+          void audioCtx.resume().catch(() => {})
           const source = audioCtx.createMediaStreamSource(mediaStream)
           const analyser = audioCtx.createAnalyser()
           analyser.fftSize = 1024
@@ -100,25 +134,41 @@ export function useAudioRecorder() {
         }
       }
     },
-    [stopVad],
+    [cleanupActiveRecorder],
   )
 
   const stopRecording = useCallback((): Promise<Blob> => {
-    stopVad()
-    return new Promise((resolve, reject) => {
-      const recorder = recorderRef.current
-      if (!recorder) {
-        reject(new Error('Aktiv səs yazısı yoxdur'))
-        return
-      }
+    if (stopPromiseRef.current) {
+      return stopPromiseRef.current
+    }
 
-      recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' })
-        stopTracks(recorder.stream)
+    stopVad()
+    const recorder = recorderRef.current
+    if (!recorder) {
+      return Promise.reject(new Error('Aktiv səs yazısı yoxdur'))
+    }
+
+    const finalize = (): Blob => {
+      const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' })
+      stopTracks(recorder.stream)
+      if (recorderRef.current === recorder) {
         recorderRef.current = null
+      }
+      stopPromiseRef.current = null
+      if (mountedRef.current) {
         setStream(null)
         setIsRecording(false)
-        resolve(blob)
+      }
+      return blob
+    }
+
+    if (recorder.state === 'inactive') {
+      return Promise.resolve(finalize())
+    }
+
+    const promise = new Promise<Blob>((resolve) => {
+      recorder.onstop = () => {
+        resolve(finalize())
       }
 
       if (recorder.state === 'recording') {
@@ -128,22 +178,26 @@ export function useAudioRecorder() {
           /* ignore if unsupported */
         }
       }
-      recorder.stop()
+
+      try {
+        recorder.stop()
+      } catch {
+        resolve(finalize())
+      }
     })
+
+    stopPromiseRef.current = promise
+    return promise
   }, [stopVad])
 
   useEffect(() => {
+    mountedRef.current = true
     return () => {
-      stopVad()
-      const recorder = recorderRef.current
-      if (!recorder) return
-
-      recorder.onstop = null
-      if (recorder.state !== 'inactive') recorder.stop()
-      stopTracks(recorder.stream)
-      recorderRef.current = null
+      mountedRef.current = false
+      attemptRef.current += 1
+      cleanupActiveRecorder()
     }
-  }, [stopVad])
+  }, [cleanupActiveRecorder])
 
   return { isRecording, stream, startRecording, stopRecording }
 }
