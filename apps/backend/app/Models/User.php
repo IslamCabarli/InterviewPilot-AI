@@ -15,8 +15,8 @@ use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password', 'cv_path', 'cv_text', 'cv_uploaded_at'])]
-#[Hidden(['password', 'remember_token', 'cv_text', 'cv_path'])]
+#[Fillable(['name', 'email', 'google_id', 'password', 'cv_path', 'cv_text', 'cv_uploaded_at'])]
+#[Hidden(['password', 'remember_token', 'google_id', 'cv_text', 'cv_path'])]
 
 class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 {

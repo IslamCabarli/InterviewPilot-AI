@@ -87,4 +87,10 @@ return [
     'ai_provider' => env('AI_PROVIDER', 'ollama'),
     'stt_provider' => env('STT_PROVIDER', 'auto'),
     'tts_provider' => env('TTS_PROVIDER', 'piper'),
+
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID', ''),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET', ''),
+        'redirect' => env('GOOGLE_REDIRECT_URI', ''),
+    ],
 ];

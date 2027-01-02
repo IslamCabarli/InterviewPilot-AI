@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\ContactController;
 use App\Http\Controllers\Api\CvController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\GamificationController;
+use App\Http\Controllers\Api\GoogleAuthController;
 use App\Http\Controllers\Api\InterviewController;
 use App\Http\Controllers\Api\SharedReportController;
 use App\Http\Controllers\Api\SpeechController;
@@ -19,6 +20,12 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::prefix('auth')->group(function () {
+    Route::get('/providers', [GoogleAuthController::class, 'providers']);
+    Route::get('/google/redirect', [GoogleAuthController::class, 'redirect'])
+        ->middleware(['web', 'throttle:20,1']);
+    Route::get('/google/callback', [GoogleAuthController::class, 'callback'])
+        ->middleware(['web', 'throttle:20,1']);
+
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:auth-register');
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:auth-login');
     Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:password-reset');

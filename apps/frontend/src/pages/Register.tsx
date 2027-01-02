@@ -5,8 +5,10 @@ import { isAxiosError } from 'axios'
 import { Link, useNavigate } from 'react-router'
 import { useRegister } from '../auth/queries'
 import AuthLayout from '../components/AuthLayout'
+import GoogleAuthButton from '../components/GoogleAuthButton'
 import { Button, Input } from '../components/ui'
 import { usePublicTranslations } from '../i18n/usePublicTranslations'
+import { trackEvent } from '../lib/analytics'
 import { getAuthErrorMessage } from '../lib/errors'
 import { createRegisterSchema, type RegisterInput } from '../lib/validation'
 
@@ -28,7 +30,10 @@ export default function Register() {
 
   const onSubmit = (data: RegisterInput) => {
     registerMutation.mutate(data, {
-      onSuccess: () => navigate('/dashboard'),
+      onSuccess: () => {
+        trackEvent('sign_up', { method: 'email' })
+        navigate('/dashboard')
+      },
       onError: (error) => {
         if (
           isAxiosError(error) &&
@@ -54,6 +59,8 @@ export default function Register() {
         </>
       }
     >
+      <GoogleAuthButton mode="register" />
+
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
         <Input
           label={copy.nameLabel}
