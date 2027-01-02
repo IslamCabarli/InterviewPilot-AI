@@ -11,12 +11,23 @@ import { cn } from '../lib/cn'
 
 const WHATSAPP_NUMBER = '994554630820'
 
+const PAYMENT_TRUST_NOTE = {
+  az: 'Birbank, m10 və ya kartdan-karta ödəniş · 2 dəqiqədə aktivasiya · 7 gün geri qaytarma zəmanəti',
+  en: 'Pay via Birbank, m10, or card transfer · Activated in 2 minutes · 7-day refund guarantee',
+  ru: 'Оплата через Birbank, m10 или перевод на карту · Активация за 2 минуты · Гарантия возврата 7 дней',
+} as const
+
 export default function Pricing() {
   const { locale, t } = usePublicTranslations()
   const copy = t.pricing
   const [interval, setInterval] = useState<'monthly' | 'yearly'>('monthly')
 
-  const proPrice = interval === 'monthly' ? '$2.99' : '$25.99'
+  const isAz = locale === 'az'
+  const freePrice = isAz ? '0 ₼' : '$0'
+  const proPrice =
+    interval === 'monthly' ? (isAz ? '5 ₼' : '$2.99') : isAz ? '44 ₼' : '$25.99'
+  const proAltPrice =
+    interval === 'monthly' ? (isAz ? '≈ $2.99' : '≈ 5 ₼') : isAz ? '≈ $25.99' : '≈ 44 ₼'
   const proSuffix = interval === 'monthly' ? copy.perMonth : copy.perYear
   const whatsappText = encodeURIComponent(copy.pro.whatsappMessage(interval))
 
@@ -78,7 +89,7 @@ export default function Pricing() {
                   <Badge>{copy.free.badge}</Badge>
                 </div>
                 <p className="mt-4">
-                  <span className="font-display text-4xl font-semibold">$0</span>
+                  <span className="font-display text-4xl font-semibold">{freePrice}</span>
                   <span className="text-sm text-text-secondary">{copy.perMonth}</span>
                 </p>
                 <p className="mt-2 text-sm text-text-secondary">{copy.free.description}</p>
@@ -118,9 +129,12 @@ export default function Pricing() {
                   <h2 className="font-display text-xl font-semibold">{copy.pro.name}</h2>
                   <Badge tone="accent">{copy.pro.badge}</Badge>
                 </div>
-                <p className="mt-4">
+                <p className="mt-4 flex flex-wrap items-baseline gap-2">
                   <span className="font-display text-4xl font-semibold">{proPrice}</span>
                   <span className="text-sm text-text-secondary">{proSuffix}</span>
+                  <span className="rounded bg-surface-muted px-2 py-0.5 font-mono text-xs text-text-secondary">
+                    {proAltPrice}
+                  </span>
                 </p>
                 <p className="mt-2 text-sm text-text-secondary">{copy.pro.description}</p>
 
@@ -134,7 +148,7 @@ export default function Pricing() {
                 </ul>
               </div>
 
-              <div className="mt-8 space-y-2">
+              <div className="mt-8 space-y-2.5">
                 <Link
                   to="/register"
                   className={buttonStyles({ size: 'lg', className: 'w-full justify-center' })}
@@ -155,6 +169,9 @@ export default function Pricing() {
                   <MessageCircle className="h-4 w-4" aria-hidden />
                   {copy.pro.whatsappCta}
                 </a>
+                <p className="pt-1 text-center text-xs leading-relaxed text-text-secondary">
+                  {PAYMENT_TRUST_NOTE[locale]}
+                </p>
               </div>
             </Card>
           </div>

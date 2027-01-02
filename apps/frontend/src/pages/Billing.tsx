@@ -86,9 +86,23 @@ export default function Billing() {
   const limit = data?.usage.interviews_limit ?? 0
   const percent = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0
 
-  const prices: Record<BillingInterval, { amount: string; suffix: string }> = {
-    monthly: { amount: '$2.99', suffix: t.billing.perMonth },
-    yearly: { amount: '$25.99', suffix: t.billing.perYear },
+  const isAz = locale === 'az'
+  const prices: Record<BillingInterval, { amount: string; alt: string; suffix: string }> = {
+    monthly: {
+      amount: isAz ? '5 ₼' : '$2.99',
+      alt: isAz ? '≈ $2.99' : '≈ 5 ₼',
+      suffix: t.billing.perMonth,
+    },
+    yearly: {
+      amount: isAz ? '44 ₼' : '$25.99',
+      alt: isAz ? '≈ $25.99' : '≈ 44 ₼',
+      suffix: t.billing.perYear,
+    },
+  }
+  const paymentTrustNote: Record<AppLocale, string> = {
+    az: 'Birbank, m10 və ya kartdan-karta ödəniş · 2 dəqiqədə aktivasiya · 7 gün geri qaytarma zəmanəti',
+    en: 'Pay via Birbank, m10, or card transfer · Activated in 2 minutes · 7-day refund guarantee',
+    ru: 'Оплата через Birbank, m10 или перевод на карту · Активация за 2 минуты · Гарантия возврата 7 дней',
   }
 
   const upgradeUrl = buildWhatsAppUpgradeUrl(billingInterval, t, currentUser)
@@ -201,11 +215,14 @@ export default function Billing() {
                     </div>
                   </div>
 
-                  <p className="mt-4">
+                  <p className="mt-4 flex flex-wrap items-baseline gap-2">
                     <span className="font-display text-3xl font-semibold">
                       {prices[billingInterval].amount}
                     </span>
                     <span className="text-sm text-text-secondary">{prices[billingInterval].suffix}</span>
+                    <span className="rounded bg-surface-muted px-2 py-0.5 font-mono text-xs text-text-secondary">
+                      {prices[billingInterval].alt}
+                    </span>
                   </p>
 
                   <ul className="mt-4 space-y-2">
@@ -228,6 +245,9 @@ export default function Billing() {
                   </a>
                   <p className="mt-3 text-xs text-text-secondary">
                     {t.billing.whatsAppHint(WHATSAPP_DISPLAY)}
+                  </p>
+                  <p className="mt-1.5 text-xs font-medium text-text-primary/80">
+                    {paymentTrustNote[locale]}
                   </p>
                 </Card>
               </section>
