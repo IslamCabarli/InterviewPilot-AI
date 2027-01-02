@@ -9,6 +9,7 @@ import { buttonStyles } from '../components/ui/buttonStyles'
 import type { AppTranslations } from '../i18n/appTranslations'
 import type { AppLocale } from '../i18n/localeStore'
 import { useAppTranslations } from '../i18n/useAppTranslations'
+import { trackEvent } from '../lib/analytics'
 import { cn } from '../lib/cn'
 
 const WHATSAPP_NUMBER = '994554630820'
@@ -238,6 +239,12 @@ export default function Billing() {
                     href={upgradeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() =>
+                      trackEvent('whatsapp_pro_click', {
+                        source: 'billing',
+                        interval: billingInterval,
+                      })
+                    }
                     className={buttonStyles({ size: 'lg', className: 'mt-6' })}
                   >
                     <MessageCircle className="h-4 w-4" aria-hidden />

@@ -16,6 +16,7 @@ import {
   type ContactCategory,
 } from '../data/supportContent'
 import { usePublicTranslations } from '../i18n/usePublicTranslations'
+import { trackEvent } from '../lib/analytics'
 import { getApiErrorMessage } from '../lib/errors'
 import { toast } from '../lib/toast'
 
@@ -61,6 +62,7 @@ export default function Contact() {
         page_url: pageUrl.trim() || undefined,
         website: website || undefined,
       })
+      trackEvent('contact_submit', { category })
       setSubmitted(true)
       setSubject('')
       setPageUrl('')

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router'
 import { useLocaleStore } from '../i18n/localeStore'
+import { trackPageView } from '../lib/analytics'
 import { applyPageSeo } from '../lib/seo'
 
 export default function RouteEffects() {
@@ -11,6 +12,7 @@ export default function RouteEffects() {
 
   useEffect(() => {
     const { title } = applyPageSeo(pathname, locale)
+    trackPageView(pathname, title)
 
     const navigated = previousPath.current !== null && previousPath.current !== pathname
     previousPath.current = pathname

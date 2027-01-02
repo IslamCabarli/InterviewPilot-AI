@@ -7,6 +7,7 @@ import SkipLink from '../components/SkipLink'
 import { Badge, Card, Eyebrow } from '../components/ui'
 import { buttonStyles } from '../components/ui/buttonStyles'
 import { usePublicTranslations } from '../i18n/usePublicTranslations'
+import { trackEvent } from '../lib/analytics'
 import { cn } from '../lib/cn'
 
 const WHATSAPP_NUMBER = '994554630820'
@@ -160,6 +161,7 @@ export default function Pricing() {
                   href={`https://wa.me/${WHATSAPP_NUMBER}?text=${whatsappText}`}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => trackEvent('whatsapp_pro_click', { source: 'pricing', interval })}
                   className={buttonStyles({
                     variant: 'ghost',
                     size: 'sm',
