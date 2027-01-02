@@ -8,7 +8,6 @@ use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -94,48 +93,25 @@ class UsersTable
                     }),
             ])
             ->recordActions([
-                Action::make('grant_pro')
-                    ->label('Pro et')
+                Action::make('grant_pro_monthly')
+                    ->label('Pro (1 ay)')
                     ->icon('heroicon-o-sparkles')
                     ->color('success')
-                    ->visible(fn (User $record): bool => $record->planKey() !== 'pro')
-                    ->form([
-                        Select::make('interval')
-                            ->label('Müddət')
-                            ->options([
-                                'monthly' => 'Aylıq (1 ay — $2.99)',
-                                'yearly' => 'İllik (1 il — $25.99)',
-                            ])
-                            ->default('monthly')
-                            ->required(),
-                    ])
-                    ->action(function (User $record, array $data): void {
-                        $interval = ($data['interval'] ?? 'monthly') === 'yearly' ? 'yearly' : 'monthly';
-                        $periodEnd = $interval === 'yearly' ? now()->addYear() : now()->addMonth();
-
-                        Subscription::updateOrCreate(
-                            [
-                                'provider' => 'manual',
-                                'provider_subscription_id' => 'manual_admin_'.$record->id,
-                            ],
-                            [
-                                'user_id' => $record->id,
-                                'provider_customer_id' => 'manual_customer_'.$record->id,
-                                'plan' => 'pro',
-                                'interval' => $interval,
-                                'status' => 'active',
-                                'current_period_start' => now(),
-                                'current_period_end' => $periodEnd,
-                                'cancel_at_period_end' => false,
-                                'ends_at' => $periodEnd,
-                                'provider_updated_at' => now(),
-                            ],
-                        );
-
-                        Notification::make()
-                            ->title("{$record->name} Pro plana yüksəldildi")
-                            ->success()
-                            ->send();
+                    ->requiresConfirmation()
+                    ->modalHeading('Pro aktiv et (1 ay · 5 ₼)')
+                    ->modalDescription(fn (User $record): string => "{$record->email} istifadəçisinə 1 aylıq Pro plan veriləcək (aktiv Pro varsa müddəti +1 ay uzadılacaq).")
+                    ->action(function (User $record): void {
+                        self::grantManualPro($record, 'monthly');
+                    }),
+                Action::make('grant_pro_yearly')
+                    ->label('Pro (1 il)')
+                    ->icon('heroicon-o-star')
+                    ->color('primary')
+                    ->requiresConfirmation()
+                    ->modalHeading('Pro aktiv et (1 il · 44 ₼)')
+                    ->modalDescription(fn (User $record): string => "{$record->email} istifadəçisinə 1 illik Pro plan veriləcək (aktiv Pro varsa müddəti +1 il uzadılacaq).")
+                    ->action(function (User $record): void {
+                        self::grantManualPro($record, 'yearly');
                     }),
                 Action::make('revoke_pro')
                     ->label('Free et')
@@ -147,10 +123,11 @@ class UsersTable
                     ->visible(fn (User $record): bool => $record->planKey() === 'pro')
                     ->action(function (User $record): void {
                         $record->subscriptions()
-                            ->whereIn('status', ['active', 'trialing'])
+                            ->whereIn('status', ['active', 'trialing', 'canceled'])
                             ->update([
                                 'status' => 'canceled',
                                 'ends_at' => now(),
+                                'cancel_at_period_end' => true,
                                 'provider_updated_at' => now(),
                             ]);
 
@@ -166,5 +143,42 @@ class UsersTable
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    private static function grantManualPro(User $record, string $interval): void
+    {
+        $existing = $record->activeSubscription();
+        $baseDate = ($existing?->current_period_end && $existing->current_period_end->isFuture())
+            ? $existing->current_period_end->copy()
+            : now();
+
+        $periodStart = $existing?->current_period_start ?? now();
+        $periodEnd = $interval === 'yearly' ? $baseDate->addYear() : $baseDate->addMonth();
+
+        Subscription::updateOrCreate(
+            [
+                'provider' => 'manual',
+                'provider_subscription_id' => 'manual_admin_'.$record->id,
+            ],
+            [
+                'user_id' => $record->id,
+                'provider_customer_id' => 'manual_customer_'.$record->id,
+                'plan' => 'pro',
+                'interval' => $interval,
+                'status' => 'active',
+                'current_period_start' => $periodStart,
+                'current_period_end' => $periodEnd,
+                'cancel_at_period_end' => false,
+                'ends_at' => $periodEnd,
+                'provider_updated_at' => now(),
+            ],
+        );
+
+        $label = $interval === 'yearly' ? '1 il' : '1 ay';
+
+        Notification::make()
+            ->title("{$record->name} — Pro ({$label}) aktiv edildi ({$periodEnd->format('d.m.Y')}-dək)")
+            ->success()
+            ->send();
     }
 }
